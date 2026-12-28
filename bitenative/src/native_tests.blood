@@ -1,0 +1,26 @@
+namespace bitenative
+
+test "native monotonic clock works without display" {
+    provide { Native } { assert Native.now() > 0 }
+}
+test "shutdown before open is safe" {
+    provide { Native } { Native.close(); Native.close(); assert Native.active() == 0 }
+}
+test "invalid limit is rejected before connecting" {
+    provide { Native } { assert Native.open(0, 0) == 2 }
+}
+test "oversize limit rejected" {
+    provide { Native } { assert Native.open(0, 4194305) == 2 }
+}
+test "utf8 payload eligible" {
+    provide { Native } { assert Native.valid("café") == 1 }
+}
+test "invalid utf8 refused" {
+    provide { Native } { assert Native.valid([255]) == 0 }
+}
+test "zero length selection ignored" {
+    provide { Native } { assert Native.valid("") == 0 }
+}
+test "binary selection refused" {
+    provide { Native } { assert Native.valid([65, 0, 66]) == 0 }
+}

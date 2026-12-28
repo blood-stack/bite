@@ -41,7 +41,9 @@ def main() -> int:
     if not success:
         if args.details:
             for test in data["choices"]:
-                print(test["observation"]["detail"], file=sys.stderr)
+                print((test.get("observation") or {}).get("detail") or test.get("refusal"), file=sys.stderr)
+            for refusal in data.get("refusals", []):
+                print(refusal, file=sys.stderr)
         mark = "FAIL" if args.plain else "❌"
         print(f"{mark} {passed} passed, {args.minimum} required. See --details.", file=sys.stderr)
         return 1

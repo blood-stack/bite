@@ -136,3 +136,19 @@ live probe tests passed on Xvfb. See the gate decision. No cutover yet.
 Wave 1 RED exited 1 without settings, GREEN passed eight tests.
 Wave 2 uses independent branches from this commit. Workers touch only
 their paired source and test files. Integration owns this plan.
+- Wave 2 selection integrated from 215a45c. The worker recorded RED. The fresh native file check (minimum 16) and integrated suite passed.
+- Wave 2 scroll integrated from 69ddb8d. The worker recorded RED. The fresh native file check (minimum 12) and integrated suite passed.
+- Wave 2 config integrated from c3cbb5f. The worker recorded RED. The fresh native file check (minimum 14) and integrated suite passed.
+
+## Native transport milestone
+
+The integrated file checks passed 54 config, 29 scroll and 28 selection
+tests. The combined native suite passed 128 tests without DISPLAY.
+The three isolated worker branches were merged and their worktrees removed.
+
+`feat: add X11 and local transport` adds a poll loop, signal notification,
+XI2 motion observation, bounded clipboard conversions, a private socket
+and sealed payload descriptors. The native file check failed before the
+service existed and passed eight tests after implementation. Strict C
+syntax checking and Blood lint passed. Runtime protocol and lifecycle
+verification follows with the CLI. No production startup changes.

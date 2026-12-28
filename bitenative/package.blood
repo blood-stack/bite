@@ -2,10 +2,10 @@ Package {
     name: "bitenative"
     caps: []
     ffi: Ffi {
-        symbols: ["bite_abi_version"]
+        symbols: ["bite_*"]
         linux: Link {
-            c_sources: ["native/abi.c"]
-            libs: ["X11", "Xfixes", "Xi", "Xtst"]
+            c_sources: ["native/abi.c", "native/runtime.c", "native/clipboard.c", "native/channel.c"]
+            libs: ["X11", "Xfixes", "Xi", "Xtst", "glib-2.0"]
         }
     }
 }

@@ -1,0 +1,19 @@
+namespace bitenative
+
+pub extern service Native {
+    fn now() -> i64 = "bite_now"
+    fn open(dry: i32, limit: i32) -> i32 = "bite_open"
+    fn active() -> i32 = "bite_active"
+    fn close() = "bite_close"
+    fn valid(data: [u8]) -> i32 = "bite_valid"
+    fn next(deadline: i64) -> i32 = "bite_next"
+    fn number(index: i32) -> i32 = "bite_number"
+    fn owner() -> i64 = "bite_owner"
+    fn begin(generation: i64) = "bite_begin"
+    fn generation() -> i64 = "bite_generation"
+    fn cancel() = "bite_cancel"
+    fn publish() = "bite_publish"
+    fn emit(clicks: i32) = "bite_emit"
+    fn client(command: i32) -> i32 = "bite_client"
+    fn terminate(code: i32) = "bite_terminate"
+}
