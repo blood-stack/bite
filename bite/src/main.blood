@@ -11,13 +11,14 @@ priv fn daemon(settings: bitecore.Settings, dry: bool, plain: bool) -> i32 needs
         }
         return result
     }
-    if !dry && (settings.factor > 1 || settings.quarters != 0) && bitenative.Native.wheel_available() == 0 {
+    if !dry && (settings.factor > 1 || settings.eighths != 0) && bitenative.Native.wheel_available() == 0 {
         std.sys.Stdio.eprintln("Wheel buttons already grabbed. Stop the other scroller or use --dry-run.")
         return 5
     }
     let mark = if plain { "" } else { "🖱️ " }
     let mode = if dry { "observing only" } else { "running" }
-    let fraction = match settings.quarters { 1 => ".25", 2 => ".5", 3 => ".75", _ => "" }
+    let fraction = match settings.eighths { 1 => ".125", 2 => ".25", 3 => ".375", 4 => ".5",
+        5 => ".625", 6 => ".75", 7 => ".875", _ => "" }
     std.sys.Stdio.eprintln("${mark}bite $mode (factor ${settings.factor}${fraction}, momentum=${settings.momentum})")
     let state = bitecore.idle_selection()
     let paused = false

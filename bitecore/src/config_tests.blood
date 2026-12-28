@@ -1,7 +1,7 @@
 namespace bitecore
 
 fn config_rejected(text: str) -> bool {
-    let sentinel = Settings { quarters: 0, momentum: false, factor: -1, limit: -1, delay_ms: -1, copy: false }
+    let sentinel = Settings { eighths: 0, momentum: false, factor: -1, limit: -1, delay_ms: -1, copy: false }
     let value = try { parse_config(text)? } catch {
         std.Malformed { .. } => sentinel,
     }
@@ -267,13 +267,17 @@ test "reject narrowing overflow before conversion" {
     assert config_rejected("factor=4294967297")
 }
 
-test "only quarter steps within bounds and strict momentum accepted" {
+test "only eighth steps within bounds and strict momentum accepted" {
     assert config_rejected("factor=64.25")
-    assert config_rejected("factor=1.125")
+    assert config_rejected("factor=96.125\nmomentum=true")
+    assert config_rejected("factor=97\nmomentum=true")
+    let fast = parse_config("factor=96\nmomentum=true")?
+    assert fast.factor == 96
+    assert config_rejected("factor=1.0625")
     assert config_rejected("factor=3.5.5")
     assert config_rejected("momentum=yes")
     assert config_rejected("momentum=true\nmomentum=false")
     let cfg = parse_config("factor=17.5\nmomentum=true")?
-    assert cfg.quarters == 2
+    assert cfg.eighths == 4
     assert cfg.momentum
 }

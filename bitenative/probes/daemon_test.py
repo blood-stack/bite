@@ -212,6 +212,9 @@ class Daemon(unittest.TestCase):
                 bar.destroy()
                 self.assertEqual(sum(e.type == X.ButtonPress for e in events), 1)
 
+    def test_boost_delivery(self):
+        self.check_delivery("boost", 3, 90)
+
     def test_smooth_profile_delivery(self):
         self.check_delivery("smooth", 2, 60)
 

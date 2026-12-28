@@ -10,10 +10,12 @@ pub fn main() fails { std.sys.IoError } {
         cfg.factor = 7
         let wheel = bitecore.idle_wheel()
         let args = std.os.args()
-        if args.len() == 1 && (args[0] == "glide" || args[0] == "paced" || args[0] == "quarter" || args[0] == "double" || args[0] == "smooth") {
+        if args.len() == 1 && (args[0] == "glide" || args[0] == "paced" || args[0] == "quarter" || args[0] == "double"
+            || args[0] == "smooth" || args[0] == "boost") {
             cfg.factor = if args[0] == "double" { 35 } else { 17 }
-            cfg.quarters = if args[0] == "double" { 0 } else { 2 }
-            if args[0] == "smooth" { cfg.factor = 61; cfg.quarters = 1 }
+            cfg.eighths = if args[0] == "double" { 0 } else { 4 }
+            if args[0] == "smooth" { cfg.factor = 61; cfg.eighths = 2 }
+            if args[0] == "boost" { cfg.factor = 91; cfg.eighths = 7 }
             cfg.momentum = true
             let now = bitenative.Native.now()
             let clicks = if args[0] != "glide" {

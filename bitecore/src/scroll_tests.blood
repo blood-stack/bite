@@ -372,3 +372,37 @@ test "61.25x drains a fast roll before the bounded glide ends" {
     assert count == -623
     assert w.deadline == 0
 }
+
+test "91.875x preserves eight detents in small batches" {
+    let cfg = parse_config("factor=91.875\nmomentum=true")?
+    let w = idle_wheel()
+    let total: i32 = 0
+    let now: i64 = 0
+    while now < 1600 {
+        if now % 200 == 0 {
+            total = total + paced_step(mut w, cfg, 120, 120, now)
+        }
+        let pulse = glide(mut w, now)
+        assert pulse >= 0 && pulse <= 3
+        total = total + pulse
+        now = now + 1
+    }
+    assert total == 727
+    assert w.deadline == 0
+}
+
+test "91.875x keeps ten rapid detents and bounded momentum" {
+    let cfg = parse_config("momentum=true\nfactor=91.875")?
+    let w = idle_wheel()
+    let total: i32 = 0
+    let now: i64 = 0
+    while now < 260 {
+        if now < 120 && now % 12 == 0 {
+            total = total + paced_step(mut w, cfg, -120, 120, now)
+        }
+        total = total + glide(mut w, now)
+        now = now + 1
+    }
+    assert total == -929
+    assert w.deadline == 0
+}

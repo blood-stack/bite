@@ -50,3 +50,15 @@ The old parser rejected both 61.25× cases. The new profile passed 162
 native tests, 23 daemon checks and five switcher checks. The installed
 and running binaries matched. See the short-wheel report for the Chrome
 comparison and timing tradeoff. Roll back with bite-swap imwheel.
+
+## Raise managed gain by 1.5×
+
+- [x] Reproduce rejection of 91.875 and the old 61.25 switcher result.
+- [x] Support eighth steps, require momentum above 64, and use three
+  clicks per 4 ms for isolated boosted detents. Bound the queue at 192.
+- [x] Pass 164 native tests, 24 daemon checks and five switcher tests.
+  Verify the installed binary and 91.875× status after restarting.
+
+All five local Chrome trials delivered 10920 pixels for the first simulated
+notch. Median completion was 266 ms, with large frame jumps in two trials.
+Physical feel remains open. The original imwheel rule still imports at 7×.

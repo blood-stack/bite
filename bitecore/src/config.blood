@@ -48,13 +48,14 @@ pub fn parse_config(text: str) -> Settings fails { std.Malformed } {
                 fail std.Malformed { at: 0 }
             }
             if pieces.len() == 2 {
-                if pieces[1] == "25" { settings.quarters = 1 }
-                else if pieces[1] == "5" { settings.quarters = 2 }
-                else if pieces[1] == "75" { settings.quarters = 3 }
-                else { fail std.Malformed { at: 0 } }
+                settings.eighths = match pieces[1] {
+                    "125" => 1, "25" => 2, "375" => 3, "5" => 4,
+                    "625" => 5, "75" => 6, "875" => 7, _ => -1,
+                }
+                if settings.eighths < 0 { fail std.Malformed { at: 0 } }
             }
             let parsed = parse_decimal(pieces[0])?
-            if parsed < 1 || parsed > 64 || (parsed == 64 && settings.quarters != 0) {
+            if parsed < 1 || parsed > 96 || (parsed == 96 && settings.eighths != 0) {
                 fail std.Malformed { at: 0 }
             }
             settings.factor = parsed.to_i32()
@@ -99,6 +100,10 @@ pub fn parse_config(text: str) -> Settings fails { std.Malformed } {
         } else {
             fail std.Malformed { at: 0 }
         }
+    }
+    // Gains above the direct emission cap require paced delivery.
+    if !settings.momentum && (settings.factor > 64 || (settings.factor == 64 && settings.eighths != 0)) {
+        fail std.Malformed { at: 0 }
     }
     settings
 }

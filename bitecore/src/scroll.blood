@@ -1,6 +1,6 @@
 namespace bitecore
 
-/// Maximum extra impulses a single input event may add.
+/// Maximum extra impulses for unpaced delivery.
 const MAX_EXTRA: i32 = 64
 
 @derive(Copy)
@@ -62,7 +62,7 @@ fn advance(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64, smooth:
         w = idle_wheel()
         w.direction = direction
     }
-    if cfg.quarters == 0 && !cfg.momentum {
+    if cfg.eighths == 0 && !cfg.momentum {
         let direct = scale_scroll(delta, step, w.carry, cfg.factor, false)
         w.carry = direct.carry
         return direct.clicks
@@ -73,16 +73,17 @@ fn advance(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64, smooth:
     // Smooth reports can be a quarter of a detent. Scale travel before rounding,
     // while counting only whole physical steps for momentum.
     let units = if smooth { delta.to_i64() * direction.to_i64() } else { steps.to_i64() }
-    let divisor: i64 = if smooth { 4 * step.to_i64() } else { 4 }
-    let rate = (cfg.factor - 1) * 4 + cfg.quarters
+    let divisor: i64 = if smooth { 8 * step.to_i64() } else { 8 }
+    let rate = (cfg.factor - 1) * 8 + cfg.eighths
     let credit = w.fraction + units * rate.to_i64()
     if braking && steps == 0 {
         w.fraction = credit
         return 0
     }
     w.fraction = credit % divisor
-    let extra = std.num.clamp(credit / divisor, 0, MAX_EXTRA.to_i64()).to_i32()
-    if steps > 0 && cfg.momentum && (cfg.factor > 1 || cfg.quarters != 0) {
+    let cap: i64 = if smooth && cfg.factor > 64 { 96 } else { MAX_EXTRA.to_i64() }
+    let extra = std.num.clamp(credit / divisor, 0, cap).to_i32()
+    if steps > 0 && cfg.momentum && (cfg.factor > 1 || cfg.eighths != 0) {
         let rapid = w.last >= 0 && now - w.last <= 90
         let gain = if rapid { w.speed + steps * 2 } else { (steps - 1) * 2 }
         w.speed = std.num.clamp(gain, 0, 6)
@@ -101,14 +102,17 @@ pub fn paced_step(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64) 
     if clicks == 0 || !smooth { return clicks }
     let count = clicks * w.direction
     let high = cfg.factor > 35
-    let first = std.num.clamp(count, 0, if high { 2 } else { 5 })
+    let boosted = cfg.factor > 64
+    let group: i32 = if boosted { 3 } else { 2 }
+    let first = std.num.clamp(count, 0, if high { group } else { 5 })
     let queued = w.pending > 0
-    w.pending = std.num.clamp(w.pending + count - first, 0, if high { 2 * MAX_EXTRA } else { MAX_EXTRA })
+    let capacity = if boosted { 192 } else if high { 2 * MAX_EXTRA } else { MAX_EXTRA }
+    w.pending = std.num.clamp(w.pending + count - first, 0, capacity)
     if w.pending > 0 {
         if high {
             // Spread one detent across frames. Catch up only when another overlaps.
-            let busy = w.pending > 60 || (queued && w.batch == 6)
-            w.batch = if busy { 6 } else { 2 }
+            let busy = w.pending > group * 30 || (queued && w.batch > group)
+            w.batch = if busy { group * 3 } else { group }
             w.interval = if busy { 1 } else { 4 }
         } else {
             if !queued { w.interval = if count < 12 { 8 } else { 16 } }
