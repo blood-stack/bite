@@ -44,12 +44,17 @@ pub fn parse_config(text: str) -> Settings fails { std.Malformed } {
             }
             seen_factor = true
             let pieces = value.split(".")
-            if pieces.len() > 2 || (pieces.len() == 2 && pieces[1] != "5") {
+            if pieces.len() > 2 {
                 fail std.Malformed { at: 0 }
             }
-            settings.half = pieces.len() == 2
+            if pieces.len() == 2 {
+                if pieces[1] == "25" { settings.quarters = 1 }
+                else if pieces[1] == "5" { settings.quarters = 2 }
+                else if pieces[1] == "75" { settings.quarters = 3 }
+                else { fail std.Malformed { at: 0 } }
+            }
             let parsed = parse_decimal(pieces[0])?
-            if parsed < 1 || parsed > 35 || (parsed == 35 && settings.half) {
+            if parsed < 1 || parsed > 64 || (parsed == 64 && settings.quarters != 0) {
                 fail std.Malformed { at: 0 }
             }
             settings.factor = parsed.to_i32()

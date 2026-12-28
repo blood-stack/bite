@@ -92,7 +92,7 @@ def switch(opts: argparse.Namespace, state: Path) -> dict:
             lines = state.with_suffix(".conf").read_text().splitlines()
             profile = dict(line.split("=", 1) for line in lines)
             factor = float(profile.get("factor", "0"))
-            if not 1 <= factor <= 35 or profile.get("momentum", "false") not in ("true", "false"):
+            if not 1 <= factor <= 64 or profile.get("momentum", "false") not in ("true", "false"):
                 raise ValueError("Invalid scroll profile. Run bite-swap imwheel then bite-swap bite.")
             result.update(factor=factor, momentum=profile.get("momentum") == "true")
         return result
@@ -118,7 +118,7 @@ def switch(opts: argparse.Namespace, state: Path) -> dict:
         rule = checked("import-imwheel", str(path))
         if rule.returncode:
             raise ValueError(f"Check {path} for a supported global Up/Down rule.")
-        factor = min(35, 5 * int(rule.stdout.removeprefix("factor=")))
+        factor = min(64, 8.75 * int(rule.stdout.removeprefix("factor=")))
         result["factor"] = factor
         result["momentum"] = True
         if not opts.dry_run:
@@ -162,7 +162,7 @@ def render(opts: argparse.Namespace, data: dict) -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="bite-swap", allow_abbrev=False, description=__doc__,
-                                     epilog="DISPLAY, XDG_RUNTIME_DIR, ~/.imwheelrc. 5x plus momentum. "
+                                     epilog="DISPLAY, XDG_RUNTIME_DIR, ~/.imwheelrc. 8.75x plus momentum. "
                                             "Exit 0 success, 2 input, 3 runtime, 130 interrupted.")
     parser.add_argument("action", nargs="?", default="toggle", choices=("toggle", "status", "bite", "imwheel"),
                         help="default toggle, or select a scroller explicitly")

@@ -90,7 +90,7 @@ imwheel fixture uses no shared PID file. The checks cover option handling,
 invalid rules, repeat targets, independent daemons, crash recovery and
 startup failure. On a real X11 session running standard imwheel, run
 `bite-swap --dry-run` and check the boosted factor before trying the toggle. For a 7× rule,
-expect 35× with momentum on. Verify the profile with `bite-swap status`.
+expect 61.25× with momentum on. Verify the profile with `bite-swap status`.
 Use a disposable long page for one detent, a burst and a quick reversal.
 Only bursts should glide. Check Ctrl+wheel still zooms normally.
 The 7× baseline above uses a separate configuration with momentum off.
@@ -120,7 +120,12 @@ For high-resolution input, repeat with one 30-pixel wheel event and
 and paced fixture. Expect four immediate extra clicks and 510 pixels
 total. Check the next fraction responds without waiting for a whole notch.
 
-For the 35× managed profile, use `printf go | build/bite-measure double`
+For the prior 35× profile, use `printf go | build/bite-measure double`
 after one original button-5 pair in the same isolated display. Expect
 34 additional pairs. At 120 pixels per click the target is 4200 pixels.
 Check actual page travel separately from the wheel delta sum.
+
+For the current 61.25× profile, use `printf go | build/bite-measure smooth`
+with one original pair. Expect 60 extra pairs for the first notch and a
+7320-pixel target. Compare the number of moving frames and the largest
+jump as a share of total travel with the 35× case.

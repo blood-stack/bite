@@ -118,7 +118,7 @@ test "zero factor is invalid and drops carry" {
 }
 
 test "oversized factor is invalid and drops carry" {
-    let r = scale_scroll(120, 120, 50, 36, false)
+    let r = scale_scroll(120, 120, 50, 65, false)
     assert r.clicks == 0
     assert r.carry == 0
 }
@@ -334,5 +334,41 @@ test "35x sustains ten fast detents and a bounded glide" {
         now = now + 1
     }
     assert total == -361
+    assert w.deadline == 0
+}
+
+test "61.25x spreads isolated detents and preserves fractional travel" {
+    let cfg = parse_config("factor=61.25\nmomentum=true")?
+    let w = idle_wheel()
+    let now: i64 = 0
+    let total: i32 = 0
+    while now < 800 {
+        if now % 200 == 0 {
+            let first = paced_step(mut w, cfg, 120, 120, now)
+            assert first == 2
+            total = total + first
+        }
+        let n = glide(mut w, now)
+        assert n >= 0 && n <= 2
+        total = total + n
+        now = now + 1
+    }
+    assert total == 241
+    assert w.deadline == 0
+}
+
+test "61.25x drains a fast roll before the bounded glide ends" {
+    let cfg = parse_config("factor=61.25\nmomentum=true")?
+    let w = idle_wheel()
+    let now: i64 = 0
+    let count: i32 = 0
+    while now < 260 {
+        if now < 120 && now % 12 == 0 {
+            count = count + paced_step(mut w, cfg, -120, 120, now)
+        }
+        count = count + glide(mut w, now)
+        now = now + 1
+    }
+    assert count == -623
     assert w.deadline == 0
 }

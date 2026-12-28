@@ -57,11 +57,11 @@ bite-swap --dry-run
 
 | Command | Effect |
 | --- | --- |
-| `bite-swap bite` | Use 5× the imported factor (maximum 35), enable momentum and disable automatic copying. |
+| `bite-swap bite` | Use 8.75× the imported factor (maximum 64), enable momentum and disable automatic copying. |
 | `bite-swap imwheel` | Stop the managed bite process and restore imwheel. Also starts imwheel if neither is running. |
 | `bite-swap` | Toggle the current scroller. Explicit targets are safe to repeat. |
 
-With a 7× imwheel rule, bite-swap starts bite at **35×**. Check the
+With a 7× imwheel rule, bite-swap starts bite at **61.25×**. Check the
 managed settings with `bite-swap status`. Switching back restores the
 unchanged 7× imwheel rule. A separate process watches for bite to exit and restores imwheel, including
 after a crash. If both processes die, check status and use `bite-swap imwheel`.
@@ -101,7 +101,7 @@ limit=4194304
 ```
 
 Use each key at most once. Blank lines and full-line # comments are allowed.
-Factor accepts 1–35 in half steps. Copy and momentum accept true or false.
+Factor accepts 1–64 in quarter steps. Copy and momentum accept true or false.
 Delay accepts 0–2000 ms
 and the payload limit accepts 1–4194304 bytes. Changes require a restart.
 
@@ -118,14 +118,15 @@ changes. Extra clicks are capped at 64 per event. XTest sources, modified
 shortcuts and drags are excluded. Scaling checks for existing wheel grabs
 at startup. Never run two accelerators together.
 
-At 35×, one full detent adds 34 clicks on top of the original.
-With `momentum=true` and a factor of 8 or more, bite scales partial
-wheel movement as it arrives. A quarter of a detent at 35×
-adds eight or nine clicks. Fractional clicks carry forward.
-Bite sends up to five clicks immediately and batches the rest in groups
-of up to six, spaced 2–16 ms apart depending on the input and backlog.
-The queue holds at most 64 clicks and drops excess
-during sustained fast input. Two or more detents within 90 ms add a short
+At 61.25×, four evenly spaced detents add 241 clicks to the original four.
+With `momentum=true` and a factor of 8 or more, bite scales partial movement
+as it arrives. Fractional clicks carry forward.
+
+At factors of 36 and higher, an isolated detent starts with two extra clicks
+and continues in pairs every 4 ms. Overlapping detents can trigger faster
+delivery in groups of six. The queue holds at most 128 clicks in this mode
+and 64 at lower factors. Excess input is dropped to limit delayed scrolling.
+Two or more detents within 90 ms add a short
 glide after queued clicks finish.
 At least 40 ms after the last detent, the daemon adds up to six clicks, then one fewer every 16 ms
 until stopped. Reversing the wheel, dragging, pausing, changing devices,

@@ -44,3 +44,23 @@ the compiled fixture produced four extra clicks and 510 pixels in five
 local and five plain-page trials. All 158 native tests passed, including
 a ten-detent roll. The restarted managed executable matches the build.
 Physical feel after activation is still unconfirmed.
+
+## Choppy high-gain scrolling
+
+At 35× a single detent produces 34 extras over roughly 20 ms. In five
+local Chrome runs the largest frame consumed 27–62% of the final travel.
+One run delivered 3880 of 4200 pixels. The search for choppy X11 scrolling
+returned an i3blocks queue finding that does not address Chrome rendering.
+Compare smaller batches with the requested 1.75× increase and test rapid
+input separately.
+
+Above 35×, the managed profile now spreads a single step over pairs of
+clicks every 4 ms. A backlog above 60 switches to six-click batches to
+keep up with rapid input. During an initial loaded trial Chrome sampled
+a single large jump. Five alternating local comparisons without the
+concurrent suite showed median moving frames rising from 6 to 10 and
+median largest jump falling from 26% to 23% of travel. Median completion
+time rose from 149 to 262 ms. Total distance rose from 4200 to 7320 px.
+With the fluid background blocked, the new median largest jump was 14%.
+This improves distance per notch and pacing but cannot eliminate site
+rendering stalls. Physical feel remains unverified.

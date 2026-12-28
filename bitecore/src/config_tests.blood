@@ -1,7 +1,7 @@
 namespace bitecore
 
 fn config_rejected(text: str) -> bool {
-    let sentinel = Settings { half: false, momentum: false, factor: -1, limit: -1, delay_ms: -1, copy: false }
+    let sentinel = Settings { quarters: 0, momentum: false, factor: -1, limit: -1, delay_ms: -1, copy: false }
     let value = try { parse_config(text)? } catch {
         std.Malformed { .. } => sentinel,
     }
@@ -37,8 +37,8 @@ test "smallest factor accepted" {
 }
 
 test "largest factor accepted" {
-    let settings = parse_config("factor=35")?
-    assert settings.factor == 35
+    let settings = parse_config("factor=64")?
+    assert settings.factor == 64
 }
 
 test "zero factor rejected" {
@@ -46,7 +46,7 @@ test "zero factor rejected" {
 }
 
 test "oversized factor rejected" {
-    assert config_rejected("factor=36")
+    assert config_rejected("factor=65")
 }
 
 test "nonnumeric factor rejected" {
@@ -267,13 +267,13 @@ test "reject narrowing overflow before conversion" {
     assert config_rejected("factor=4294967297")
 }
 
-test "only half steps within bounds and strict momentum accepted" {
-    assert config_rejected("factor=35.5")
-    assert config_rejected("factor=1.25")
+test "only quarter steps within bounds and strict momentum accepted" {
+    assert config_rejected("factor=64.25")
+    assert config_rejected("factor=1.125")
     assert config_rejected("factor=3.5.5")
     assert config_rejected("momentum=yes")
     assert config_rejected("momentum=true\nmomentum=false")
     let cfg = parse_config("factor=17.5\nmomentum=true")?
-    assert cfg.half
+    assert cfg.quarters == 2
     assert cfg.momentum
 }

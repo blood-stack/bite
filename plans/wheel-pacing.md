@@ -38,3 +38,15 @@ each simulated quarter in ten runs. The installed daemon was restarted.
 All five local Chrome trials traveled 4200 pixels. The plain comparison
 page traveled 4200 four times and 3760 once despite receiving 4200 delta
 units. Actual travel can vary. Physical feel still requires user testing.
+
+## Smooth the managed profile
+
+- [x] Baseline five Chrome trials at 35× and identify the 20 ms burst.
+- [x] Test and implement 61.25×, preserving quarter clicks across detents.
+- [x] Compare per-frame jumps and total distance, then verify the restart.
+Keep the original imwheel rule, cancellation guards, and bounded queue.
+
+The old parser rejected both 61.25× cases. The new profile passed 162
+native tests, 23 daemon checks and five switcher checks. The installed
+and running binaries matched. See the short-wheel report for the Chrome
+comparison and timing tradeoff. Roll back with bite-swap imwheel.
