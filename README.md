@@ -1,12 +1,32 @@
 # bite
 
-An experimental Linux X11 daemon written in Blood. It mirrors selected
-UTF-8 text from PRIMARY to CLIPBOARD and can add vertical wheel clicks.
-One mouse passed a Chrome baseline. Physical amplification and a second
-mouse still need testing. **Keep the existing startup entry and imwheel
-configuration until those checks pass.**
+**Select text on X11. Paste it with Ctrl+V.**
 
-## Build and observe
+If you switch between a terminal and a browser, you may have noticed that
+highlighting text leaves the regular clipboard unchanged. bite copies UTF-8
+text from PRIMARY to CLIPBOARD so you can paste it in the next app without
+reaching for the middle mouse button. It can also scale vertical scrolling.
+
+![bite running while xclip writes Selected in X11 to PRIMARY and reads it back from CLIPBOARD](assets/select-to-paste.png)
+
+*Both commands ran on a private X11 display. Only the first xclip command writes text.*
+
+> [!IMPORTANT]
+> Wheel scaling is experimental and off by default. One mouse passed a
+> [Chrome baseline](docs/gates.md#spaced-one-mouse-result-and-g2-decision).
+> Physical amplification and the second mouse still need testing. Keep your
+> existing startup entry and imwheel configuration until those checks pass.
+
+## Tech Stack and Why It Was Chosen
+
+| Layer | Role |
+| --- | --- |
+| [Blood](bitecore/src) | Keeps configuration, scroll arithmetic and selection timing testable without an X server. |
+| [C and Xlib](bitenative/native) | XFixes reports selection changes, XI2 supplies wheel motion and XTest emits extra clicks. |
+| [Local Unix socket](bitenative/native/channel.c) | Passes text from short-lived commands to the daemon so it can answer paste requests after the sender exits. |
+| [Python and Xvfb](bitenative/probes) | Exercise real X11 clients and clipboard transfers on disposable displays. |
+
+## Install and observe
 
 Use Blood 0.0.25, Clang, a C compiler and development libraries for X11,
 XI, XTest, XFixes and GLib 2. Run as a normal user from this checkout.
@@ -18,12 +38,13 @@ bite --dry-run
 ```
 
 The build installs only `~/.local/bin/bite`. Use `scripts/build --local`
-to build into `build/` alone. Dry-run reports wheel decisions and PRIMARY
+to build into `build/` alone and `--details` to see compiler output.
+Add `~/.local/bin` to PATH if needed. Dry-run reports wheel decisions and PRIMARY
 notifications without reading selected text, claiming ownership, grabbing
 buttons, injecting input or starting a control socket. Exit with Ctrl-C.
 Use `--plain` for plain output.
 
-## Run and control
+## Daily Usage
 
 `bite run` starts in the foreground with automatic copying enabled and
 wheel scaling off. Selecting text can replace clipboard contents, including
@@ -41,7 +62,7 @@ clipboard manager, stopping the daemon loses text it owns. With a manager,
 graceful shutdown requests SAVE_TARGETS. See the optional
 [tmux binding](docs/smoke-tests.md#optional-tmux-check).
 
-## Settings and migration
+## CLI settings and imwheel migration
 
 Pass a UTF-8 file with `bite run --config FILE`. These are the defaults.
 
@@ -61,6 +82,8 @@ global pattern is `"^.*"` with unmodified Up/Button4 then Down/Button5 and
 equal factors. Other patterns and conflicting rules fail. The observed
 configuration yields `factor=7`. Try `bite --dry-run --config FILE` first.
 
+![bite imports a global imwheel rule with matching Up and Down settings and prints factor=7](assets/wheel-import.png)
+
 At factor 7 the original movement passes through and each whole vertical
 increment adds six clicks. Fractions carry until the direction or source
 changes. Extra clicks are capped at 64 per event. XTest sources, modified
@@ -79,9 +102,15 @@ scripts/probe all --details
 scripts/probe daemon --details
 ```
 
-The first two commands exercise Blood without a display. The last two
+Both scripts accept `--plain` and `--details`. The ABI check takes a test
+file and a minimum passing count. The first two commands exercise Blood
+without a display. The last two
 use private Xvfb servers. The first probe runs the five feasibility suites,
 including a rehearsal called live. The daemon probe builds the product and
 an Xvfb-only timing fixture. Only the separate desktop and both probes
 pause the real imwheel. See [measurements](docs/gates.md),
 [manual tests and rollback](docs/smoke-tests.md) and [plan](plans/day-0.md).
+
+## License
+
+This repository has no license file. Contact the maintainers about reuse.
