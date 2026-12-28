@@ -97,3 +97,19 @@ failed to import. After implementation `scripts/probe all --details` passed
 passed. The desktop runs exited 1 with six ticks and 750 units, then no
 new input. See the gate record. G2 still needs a controlled single-mouse
 measurement. Keep the existing scroller active.
+
+## Three-tick measurement and follow-up
+
+The one-mouse test recorded three button ticks, 450 XI2 units and 390
+Chrome units. The 120-unit increment predicts 360 from discrete buttons.
+The existing rejection stands. The earlier six-tick measurement also
+exceeded its prediction by 30. See [gate evidence](../docs/gates.md).
+
+The milestone `test: distinguish initial and later scroll discrepancies`
+separates the first group from subsequent motion. The isolated browser
+test initially lacked the group fields and the calculation was missing.
+After implementation `scripts/probe all --details` passed 29 checks and
+`scripts/check bitenative/src/abi_tests.blood 1` passed one. Blood check,
+Blood lint and flake8 with a 115-character limit exited 0. The split
+needs a physical run with the three clicks spaced one second apart.
+G2 remains open. No desktop setting or acceptance threshold changed.

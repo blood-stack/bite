@@ -16,8 +16,8 @@ is a rehearsal. It expects zero physical inputs in the virtual display.
 
 **Action** Run `scripts/probe inventory` to check for a clipboard manager.
 With the default imwheel process running on i3, run `scripts/probe desktop`.
-Focus the new sample and scroll down three detents with one mouse,
-without modifiers. Avoid moving focus or scrolling elsewhere during the
+Wait for the prompt in the sample. Scroll down three individual detents
+with one mouse, one second apart, without modifiers. Avoid moving focus or scrolling elsewhere during the
 35-second readiness window. The first downward scroll starts a 12-second
 sample within that window, ending early when the target distance arrives. The guard restores imwheel when the test exits or its
 deadline expires.
@@ -26,7 +26,15 @@ deadline expires.
 Day 0 requires three downward ticks and 360 Chrome units from one mouse.
 For final acceptance run `scripts/probe both` with both mice. Require three
 downward ticks each and 720 Chrome units in total. A different delta needs investigation into smooth
-scrolling and scale. Never promote a baseline to verified amplification.
+scrolling and scale.
+
+**Diagnostic** The probe groups positive scroll events separated by less
+than 300 ms. For one source with a 120-unit increment and pixel-mode
+Chrome events, matching group counts of at least two allow a comparison.
+Read the XI2 minus Chrome gap for the first group and the remaining
+groups combined. A zero remainder suggests checking startup and focus
+first. A nonzero remainder needs more investigation. The split is
+diagnostic only. Never promote a baseline to verified amplification.
 
 ## Optional tmux check
 

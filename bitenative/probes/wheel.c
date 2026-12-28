@@ -159,7 +159,7 @@ static int physical(Display *d, Window w) {
     int n = 0;
     XIDeviceInfo *devices = XIQueryDevice(d, XIAllDevices, &n);
     if (!devices || n < 1) return 2;
-    struct Sample { int buttons; double motion, increment; };
+    struct Sample { int buttons, bursts; double motion, increment, first; Time last; };
     struct Sample *ticks = calloc((size_t)n, sizeof *ticks);
     if (!ticks) return 2;
     unsigned char bits[XIMaskLen(XI_RawMotion)] = {0};
@@ -206,8 +206,14 @@ static int physical(Display *d, Window w) {
                             for (int k = 0; k < number; ++k)
                                 if (XIMaskIsSet(raw->valuators.mask, k)) ++index;
                             double value = raw->valuators.values[index];
-                            if (value * axis->increment > 0)
-                                ticks[i].motion += value;
+                            if (value * axis->increment > 0) {
+                                struct Sample *sample = &ticks[i];
+                                if (!sample->bursts || (unsigned)(raw->time - sample->last) >= 300)
+                                    ++sample->bursts;
+                                if (sample->bursts == 1) sample->first += value;
+                                sample->last = raw->time;
+                                sample->motion += value;
+                            }
                         } else {
                             ++ticks[i].buttons;
                         }
@@ -221,6 +227,10 @@ static int physical(Display *d, Window w) {
     for (int i = 0; i < n; ++i)
         if (ticks[i].buttons || ticks[i].motion)
             printf("%d,%.6f,%.6f ", ticks[i].buttons, ticks[i].motion, ticks[i].increment);
+    putchar('\n');
+    for (int i = 0; i < n; ++i)
+        if (ticks[i].buttons || ticks[i].motion)
+            printf("%d,%.6f ", ticks[i].bursts, ticks[i].first);
     putchar('\n');
     free(ticks);
     XIFreeDeviceInfo(devices);

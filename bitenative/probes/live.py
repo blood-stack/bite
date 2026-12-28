@@ -34,6 +34,13 @@ def parse_motion(line):
             [float(step) for _, _, step in samples])
 
 
+def split_gap(motion, distance, xi_groups, chrome_groups, xi_first, chrome_first):
+    if xi_groups != chrome_groups or xi_groups < 2:
+        return None
+    first = xi_first - chrome_first
+    return first, motion - distance - first
+
+
 def measure(binary, args, seconds, plain=False, final=False):
     d = display.Display() if args == LIVE_ARGS else connect()
     try:
@@ -89,7 +96,17 @@ def measure(binary, args, seconds, plain=False, final=False):
                         if reader.returncode:
                             raise RuntimeError("raw event observer exited")
                         ticks, motion, step = parse_motion(reader.stdout.readline())
+                        groups = reader.stdout.readline().split()
                         distance = delta() - start
+                        browser = re.search(r"bursts=(\d+) first=(\d+) mode=(\d+)", title(d, w))
+                        if browser and start == 0 and len(groups) == len(ticks) == 1 and step[0] > 0:
+                            xi_groups, first = groups[0].split(",")
+                            chrome_groups, chrome_first, mode = map(int, browser.groups())
+                            print(f"Downward groups XI2={xi_groups} Chrome={chrome_groups} deltaMode={mode}")
+                            gap = split_gap(motion[0], distance, int(xi_groups), chrome_groups,
+                                            float(first), chrome_first)
+                            if gap is not None and mode == 0 and step[0] == 120:
+                                print(f"XI2 minus Chrome first={gap[0]:g} remaining={gap[1]:g}")
                 after = conflicts()
                 print(f"Busy vertical grabs on root and fixture {before} / {during} / {after}")
                 print(f"XI2 downward motion={motion} increment={step}")

@@ -19,6 +19,14 @@ class Live(unittest.TestCase):
         self.assertFalse(matches_baseline([3, 3], 120))
         self.assertTrue(matches_baseline([3, 3], 720))
 
+    def test_directional_gap(self):
+        self.assertFalse(matches_baseline([3], 390))
+        from live import split_gap
+        self.assertEqual(split_gap(450, 390, 3, 3, 150, 90), (60, 0))
+        self.assertEqual(split_gap(450, 390, 3, 3, 150, 130), (20, 40))
+        self.assertIsNone(split_gap(450, 390, 3, 2, 150, 130))
+        self.assertIsNone(split_gap(450, 390, 1, 1, 450, 390))
+
     def test_scroll_evidence(self):
         from live import parse_motion
         self.assertEqual(parse_motion("6,750,120"), ([6], [750.0], [120.0]))

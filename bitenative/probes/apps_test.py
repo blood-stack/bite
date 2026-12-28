@@ -56,6 +56,16 @@ class Apps(unittest.TestCase):
         self.d.flush()
         proc.wait(timeout=5)
 
+    def test_scroll_bursts(self):
+        w = self.launch(chrome_command(self.path))
+        self.click(5)
+        until(lambda: "BiteFixture 1 " in title(self.d, w), "first wheel delivery")
+        time.sleep(0.45)
+        self.click(5)
+        until(lambda: "BiteFixture 2 " in title(self.d, w), "second wheel delivery")
+        self.assertIn(" bursts=2 first=120 ", title(self.d, w))
+        self.assertIn("BiteFixture 2 240 ", title(self.d, w))
+
     def test_chrome_wheel(self):
         w = self.launch(chrome_command(self.path))
 

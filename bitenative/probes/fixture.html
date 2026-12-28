@@ -13,21 +13,30 @@
   if (location.hash) {
     const prompt = document.querySelector('p');
     prompt.style.cssText = 'margin:48px;position:static;white-space:normal;font:32px sans-serif';
-    const ask = goal === 360 ? 'Scroll down three slow clicks with one mouse.' :
+    const ask = goal === 360 ? 'Scroll down three clicks, one second apart.' :
       'Scroll down three clicks with each mouse.';
     prompt.textContent = 'Get ready…';
     setTimeout(() => { prompt.textContent = delta >= goal ? 'Stop scrolling.' : ask; }, 1400);
   }
   let count = 0, delta = 0, up = 0;
+  let mode = 0;
+  let bursts = 0, first = 0, lastDown = null;
   function report() {
     const zoom = Math.round(devicePixelRatio * 100);
     document.title = ['BiteFixture', count, Math.round(delta), zoom,
-                      outerHeight - innerHeight].join(' ');
+                      outerHeight - innerHeight, 'bursts=' + bursts,
+                      'first=' + Math.round(first), 'mode=' + mode].join(' ');
     document.querySelector('output').textContent = 'Wheel events ' + count +
       ' · Downward distance ' + Math.round(delta) + ' · Upward distance ' + Math.round(up) + ' · Zoom ' + zoom + '%';
   }
   addEventListener('wheel', e => {
     count++;
+    if (e.deltaY > 0) {
+      if (lastDown === null || e.timeStamp - lastDown >= 300) bursts++;
+      if (bursts === 1) first += e.deltaY;
+      lastDown = e.timeStamp;
+      mode = e.deltaMode;
+    }
     delta += Math.max(0, e.deltaY);
     if (location.hash && delta >= goal) document.querySelector('p').textContent = 'Stop scrolling.';
     up += Math.max(0, -e.deltaY);

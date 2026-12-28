@@ -125,7 +125,23 @@ alongside the discrete count for each source. It ignores ordinary pointer
 movement. The follow-up window had no downward events (exit 1). Both live
 runs restored the two root grabs and the original imwheel configuration.
 
-Repeat the [physical baseline](smoke-tests.md#physical-baseline) with one
-mouse. Compare downward axis movement, button counts and Chrome delivery
-before choosing a mechanism. Reserve the two-mouse measurement for final
-acceptance. No candidate filter ran on the real display.
+## Three-detent desktop result
+
+The user ran `scripts/probe desktop` with one device. It reported three
+downward ticks, an advertised XI2 increment of 120, 450 units of positive
+XI2 motion and 390 units in Chrome. Both root grabs returned after the
+pause. The configuration check passed. The probe rejected the measurement.
+
+| Downward ticks | Button estimate | Chrome | Chrome minus estimate |
+| ---: | ---: | ---: | ---: |
+| 3 | 360 | 390 | +30 |
+| 6 | 720 | 750 | +30 |
+
+The equal differences do not prove a fixed offset. The three-tick run
+also had 60 more XI2 units than Chrome units. The totals alone cannot
+locate that discrepancy. Do not subtract a constant or relax the check.
+
+The next [physical baseline](smoke-tests.md#physical-baseline) compares
+the first group of downward events with later groups. It requires one
+device and separated clicks. No candidate filter has run on the real
+display. Reserve both mice for final acceptance.
