@@ -1,0 +1,178 @@
+namespace bitecore
+
+test "neutral factor emits no extra impulses" {
+    let r = scale_scroll(120, 120, 0, 1, false)
+    assert r.clicks == 0
+    assert r.carry == 0
+}
+
+test "double factor emits one extra impulse" {
+    let r = scale_scroll(120, 120, 0, 2, false)
+    assert r.clicks == 1
+    assert r.carry == 0
+}
+
+test "triple factor emits two extra impulses" {
+    let r = scale_scroll(120, 120, 0, 3, false)
+    assert r.clicks == 2
+    assert r.carry == 0
+}
+
+test "largest factor emits thirty-one extra impulses" {
+    let r = scale_scroll(120, 120, 0, 32, false)
+    assert r.clicks == 31
+    assert r.carry == 0
+}
+
+test "positive remainder keeps positive carry" {
+    let r = scale_scroll(130, 120, 0, 3, false)
+    assert r.clicks == 2
+    assert r.carry == 10
+}
+
+test "negative remainder keeps negative carry" {
+    let r = scale_scroll(-130, 120, 0, 3, false)
+    assert r.clicks == -2
+    assert r.carry == -10
+}
+
+test "negative travel emits negative impulses" {
+    let r = scale_scroll(-240, 120, 0, 3, false)
+    assert r.clicks == -4
+    assert r.carry == 0
+}
+
+test "one event spans several detents" {
+    let r = scale_scroll(360, 120, 0, 3, false)
+    assert r.clicks == 6
+    assert r.carry == 0
+}
+
+test "carry accumulates across events" {
+    let first = scale_scroll(70, 120, 0, 3, false)
+    assert first.clicks == 0
+    assert first.carry == 70
+    let second = scale_scroll(50, 120, first.carry, 3, false)
+    assert second.clicks == 2
+    assert second.carry == 0
+}
+
+test "same-direction carry is kept" {
+    let r = scale_scroll(50, 120, 90, 3, false)
+    assert r.clicks == 2
+    assert r.carry == 20
+}
+
+test "zero delta preserves carry without reversal" {
+    let r = scale_scroll(0, 120, -90, 3, false)
+    assert r.clicks == 0
+    assert r.carry == -90
+}
+
+test "carry at a full step promotes" {
+    let r = scale_scroll(0, 120, 120, 3, false)
+    assert r.clicks == 2
+    assert r.carry == 0
+}
+
+test "positive to negative reversal drops stale carry" {
+    let r = scale_scroll(-30, 120, 90, 3, false)
+    assert r.clicks == 0
+    assert r.carry == -30
+}
+
+test "negative to positive reversal drops stale carry" {
+    let r = scale_scroll(30, 120, -90, 3, false)
+    assert r.clicks == 0
+    assert r.carry == 30
+}
+
+test "reversal can emit in the new direction" {
+    let r = scale_scroll(-140, 120, 90, 3, false)
+    assert r.clicks == -2
+    assert r.carry == -20
+}
+
+test "blocked target drops carry" {
+    let r = scale_scroll(120, 120, 100, 3, true)
+    assert r.clicks == 0
+    assert r.carry == 0
+}
+
+test "zero step is invalid and drops carry" {
+    let r = scale_scroll(120, 0, 50, 3, false)
+    assert r.clicks == 0
+    assert r.carry == 0
+}
+
+test "negative step is invalid and drops carry" {
+    let r = scale_scroll(120, -120, 50, 3, false)
+    assert r.clicks == 0
+    assert r.carry == 0
+}
+
+test "zero factor is invalid and drops carry" {
+    let r = scale_scroll(120, 120, 50, 0, false)
+    assert r.clicks == 0
+    assert r.carry == 0
+}
+
+test "oversized factor is invalid and drops carry" {
+    let r = scale_scroll(120, 120, 50, 33, false)
+    assert r.clicks == 0
+    assert r.carry == 0
+}
+
+test "factor one still carries a remainder" {
+    let r = scale_scroll(130, 120, 0, 1, false)
+    assert r.clicks == 0
+    assert r.carry == 10
+}
+
+test "huge positive delta caps extra impulses" {
+    let r = scale_scroll(std.i32.MAX, 1, 0, 32, false)
+    assert r.clicks == 62
+    assert r.carry == 0
+}
+
+test "huge negative delta caps extra impulses" {
+    let r = scale_scroll(std.i32.MIN, 1, 0, 32, false)
+    assert r.clicks == -62
+    assert r.carry == 0
+}
+
+test "capped event keeps its sub-step remainder" {
+    let r = scale_scroll(std.i32.MAX, 120, 0, 32, false)
+    assert r.clicks == 62
+    assert r.carry == 7
+}
+
+test "saturating accumulation stays bounded and capped" {
+    let r = scale_scroll(std.i32.MAX, 120, std.i32.MAX, 3, false)
+    assert r.clicks == 64
+    assert r.carry == 7
+}
+
+test "negative saturation stays bounded and capped" {
+    let r = scale_scroll(std.i32.MIN, 120, std.i32.MIN, 3, false)
+    assert r.clicks == -64
+    assert r.carry == -8
+}
+
+test "step limit caps factor thirty-one extras" {
+    let r = scale_scroll(100, 1, 0, 31, false)
+    assert r.clicks == 60
+    assert r.carry == 0
+}
+
+test "scale at the cap emits exactly sixty-four" {
+    let r = scale_scroll(3840, 120, 0, 3, false)
+    assert r.clicks == 64
+    assert r.carry == 0
+}
+
+test "event above the step cap drops excess" {
+    let r = scale_scroll(3960, 120, 0, 3, false)
+    assert r.clicks == 64
+    assert r.carry == 0
+}

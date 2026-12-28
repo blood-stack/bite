@@ -1,0 +1,33 @@
+namespace bitecore
+
+/// Maximum extra impulses a single input event may add.
+const MAX_EXTRA: i32 = 64
+
+@derive(Copy)
+pub struct ScrollResult {
+    clicks: i32
+    carry: i32
+}
+
+/// Convert signed smooth scroll units into extra wheel impulses.
+///
+/// `delta` is the signed smooth distance in one event, `step` is the positive
+/// unit distance of one physical detent and `carry` is the signed sub-step
+/// remainder from the previous event. The physical detent already scrolls
+/// once, so a valid event emits only `factor - 1` extra impulses per whole
+/// step, capped at [`MAX_EXTRA`] per event. Division truncates toward zero,
+/// which keeps the remainder in the direction of travel. A blocked target,
+/// an invalid step or factor, or a direction reversal drops the carry.
+pub fn scale_scroll(delta: i32, step: i32, carry: i32, factor: i32, blocked: bool) -> ScrollResult {
+    if blocked || step < 1 || !valid_factor(factor) {
+        return ScrollResult { clicks: 0, carry: 0 }
+    }
+    let kept = if carry != 0 && delta != 0 && (carry < 0) != (delta < 0) { 0 } else { carry }
+    let total = std.i32.saturating_add(kept, delta)
+    let steps = total / step
+    let remainder = total % step
+    let per_step = factor - 1
+    let limit = if per_step > 0 { MAX_EXTRA / per_step } else { 0 }
+    let bounded = std.num.clamp(steps, -limit, limit)
+    ScrollResult { clicks: bounded * per_step, carry: remainder }
+}
