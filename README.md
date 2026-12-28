@@ -124,6 +124,8 @@ After 40 ms the daemon adds up to six clicks, then one fewer every 16 ms
 until stopped. Reversing the wheel, dragging, pausing, changing devices,
 or a modifier or different top-level window at emission cancels the glide.
 Standalone `bite run` keeps momentum off unless configured.
+Bite leaves BloodBar wheel input unscaled and skips momentum there. Each notch
+changes temperature by 250 K or volume by five displayed points.
 
 ## Verify
 

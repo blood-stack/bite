@@ -95,3 +95,11 @@ Use a disposable long page for one detent, a burst and a quick reversal.
 Only bursts should glide. Check Ctrl+wheel still zooms normally.
 The 7× baseline above uses a separate configuration with momentum off.
 Use `bite-swap imwheel` to return to the original scroller.
+
+## BloodBar
+
+**Action** With managed Bite active, scroll one notch each way on the
+thermometer and speaker away from their limits. Then scroll in a normal app.
+
+**Expected** Each notch changes the bar by 250 K or five volume points.
+No glide follows. Other apps keep their configured acceleration.

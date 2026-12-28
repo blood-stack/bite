@@ -188,6 +188,28 @@ class Daemon(unittest.TestCase):
         self.assertEqual(run("status"), b"paused\n")
         self.assertIsNone(p.poll())
 
+    def test_bar_keeps_original_wheel_only(self):
+        root = self.d.screen().root
+        frame = root.create_window(0, 0, 400, 100, 0, X.CopyFromParent)
+        frame.set_wm_class("i3-frame", "i3-frame")
+        frame.map()
+        bench = Path(__file__).resolve().parents[2] / "build/bite-measure"
+        for parent in (root, frame):
+            with self.subTest(parent=parent.id):
+                bar = parent.create_window(0, 0, 400, 100, 0, X.CopyFromParent,
+                                           event_mask=X.ButtonPressMask)
+                bar.set_wm_class("BloodBar", "BloodBar")
+                bar.map()
+                bar.warp_pointer(40, 40)
+                xtest.fake_input(self.d, X.ButtonPress, 5)
+                xtest.fake_input(self.d, X.ButtonRelease, 5)
+                self.d.sync()
+                subprocess.run([bench, "glide"], input=b"go", capture_output=True, check=True, timeout=4)
+                self.d.sync()
+                events = [self.d.next_event() for _ in range(self.d.pending_events())]
+                bar.destroy()
+                self.assertEqual(sum(e.type == X.ButtonPress for e in events), 1)
+
     def test_glide_delivery(self):
         w = self.d.screen().root.create_window(0, 0, 400, 200, 0, X.CopyFromParent,
                                                event_mask=X.ButtonPressMask | X.ButtonReleaseMask)

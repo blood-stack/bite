@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "internal.h"
 #include <X11/Xatom.h>
+#include <X11/Xutil.h>
 #include <X11/extensions/XInput2.h>
 #include <X11/extensions/XTest.h>
 #include <X11/extensions/Xfixes.h>
@@ -134,13 +135,31 @@ int32_t bite_wheel_available(void) {
     return interrupted ? 0 : 1;
 }
 
+// BloodBar controls count detents. i3 puts the client one level below its frame.
+static bool on_bar(Window top) {
+    XClassHint hint;
+    for (int depth = 0; depth < 2 && top && XGetClassHint(display, top, &hint); ++depth) {
+        bool frame = !strcmp(hint.res_class, "i3-frame");
+        bool bar = !strcmp(hint.res_class, "BloodBar");
+        XFree(hint.res_name);
+        XFree(hint.res_class);
+        if (!frame) return bar;
+        Window root, client;
+        int x, y, wx, wy;
+        unsigned mask;
+        if (!XQueryPointer(display, top, &root, &client, &x, &y, &wx, &wy, &mask)) break;
+        top = client;
+    }
+    return false;
+}
+
 static bool blocked(Window *child) {
     Window root;
     int x, y, wx, wy;
     unsigned mask;
     return dragging || paused ||
         !XQueryPointer(display, DefaultRootWindow(display), &root, child, &x, &y, &wx, &wy, &mask) ||
-        (mask & ~(LockMask | Mod2Mask | Button4Mask | Button5Mask));
+        (mask & ~(LockMask | Mod2Mask | Button4Mask | Button5Mask)) || on_bar(*child);
 }
 
 static int raw_event(XIRawEvent *e) {
