@@ -23,6 +23,7 @@ fn parse_decimal(raw: str) -> i64 fails { std.Malformed } {
 pub fn parse_config(text: str) -> Settings fails { std.Malformed } {
     let settings = defaults()
     let seen_factor = false
+    let seen_momentum = false
     let seen_copy = false
     let seen_delay = false
     let seen_limit = false
@@ -42,11 +43,22 @@ pub fn parse_config(text: str) -> Settings fails { std.Malformed } {
                 fail std.Malformed { at: 0 }
             }
             seen_factor = true
-            let parsed = parse_decimal(value)?
-            if parsed < 1 || parsed > 32 {
+            let pieces = value.split(".")
+            if pieces.len() > 2 || (pieces.len() == 2 && pieces[1] != "5") {
+                fail std.Malformed { at: 0 }
+            }
+            settings.half = pieces.len() == 2
+            let parsed = parse_decimal(pieces[0])?
+            if parsed < 1 || parsed > 32 || (parsed == 32 && settings.half) {
                 fail std.Malformed { at: 0 }
             }
             settings.factor = parsed.to_i32()
+        } else if key == "momentum" {
+            if seen_momentum || (value != "true" && value != "false") {
+                fail std.Malformed { at: 0 }
+            }
+            seen_momentum = true
+            settings.momentum = value == "true"
         } else if key == "copy" {
             if seen_copy {
                 fail std.Malformed { at: 0 }

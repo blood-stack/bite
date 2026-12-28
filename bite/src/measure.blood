@@ -6,11 +6,32 @@ pub fn main() fails { std.sys.IoError } {
         let opened = bitenative.Native.open(0, 4194304)
         defer bitenative.Native.close()
         if opened != 0 || bitenative.Native.virtual_display() == 0 { return }
+        let cfg = bitecore.defaults()
+        cfg.factor = 7
+        let wheel = bitecore.idle_wheel()
+        let args = std.os.args()
+        if args.len() == 1 && args[0] == "glide" {
+            cfg.factor = 17
+            cfg.half = true
+            cfg.momentum = true
+            let now = bitenative.Native.now()
+            let clicks = bitecore.wheel_step(mut wheel, cfg, 240, 120, now)
+            if bitenative.Native.emit(clicks, 0) == 0 { return }
+            std.sys.Stdio.write_out("ready\n")?
+            let ack = std.sys.Stdio.read_all_bytes(8)?
+            if ack.len() == 0 { return }
+            while wheel.deadline != 0 {
+                if bitenative.Native.next(wheel.deadline) == 0 { return }
+                let pulse = bitecore.glide(mut wheel, bitenative.Native.now())
+                if pulse != 0 && bitenative.Native.emit(pulse, 1) == 0 { return }
+            }
+            return
+        }
         let i: i32 = 0
         while i < 200 {
             let started = std.perf.now_ns()
-            let r = bitecore.scale_scroll(120, 120, 0, 7, false)
-            bitenative.Native.emit(r.clicks)
+            let clicks = bitecore.wheel_step(mut wheel, cfg, 120, 120, bitenative.Native.now())
+            if bitenative.Native.emit(clicks, 0) == 0 { return }
             let elapsed = std.perf.now_ns() - started
             std.sys.Stdio.write_out("$elapsed\n")?
             i = i + 1

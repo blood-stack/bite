@@ -89,5 +89,9 @@ scripts/probe supervisor --details
 imwheel fixture uses no shared PID file. The checks cover option handling,
 invalid rules, repeat targets, independent daemons, crash recovery and
 startup failure. On a real X11 session running standard imwheel, run
-`bite-swap --dry-run` and check the factor before trying the toggle.
+`bite-swap --dry-run` and check the boosted factor before trying the toggle. For a 7× rule,
+expect 17.5× with momentum on. Verify the profile with `bite-swap status`.
+Use a disposable long page for one detent, a burst and a quick reversal.
+Only bursts should glide. Check Ctrl+wheel still zooms normally.
+The 7× baseline above uses a separate configuration with momentum off.
 Use `bite-swap imwheel` to return to the original scroller.

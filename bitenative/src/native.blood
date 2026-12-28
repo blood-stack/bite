@@ -15,7 +15,7 @@ pub extern service Native {
     fn cancel() = "bite_cancel"
     fn publish() = "bite_publish"
     fn wheel_available() -> i32 = "bite_wheel_available"
-    fn emit(clicks: i32) = "bite_emit"
+    fn emit(clicks: i32, glide: i32) -> i32 = "bite_emit"
     fn client(command: i32) -> i32 = "bite_client"
     fn terminate(code: i32) = "bite_terminate"
 }

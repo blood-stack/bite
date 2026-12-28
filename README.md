@@ -57,11 +57,13 @@ bite-swap --dry-run
 
 | Command | Effect |
 | --- | --- |
-| `bite-swap bite` | Import the factor from `~/.imwheelrc`, pause imwheel and start bite with automatic copying disabled. |
+| `bite-swap bite` | Use 2.5× the imported factor (maximum 32), enable momentum and disable automatic copying. |
 | `bite-swap imwheel` | Stop the managed bite process and restore imwheel. Also starts imwheel if neither is running. |
 | `bite-swap` | Toggle the current scroller. Explicit targets are safe to repeat. |
 
-A separate process watches for bite to exit and restores imwheel, including
+With a 7× imwheel rule, bite-swap starts bite at **17.5×**. Check the
+managed settings with `bite-swap status`. Switching back restores the
+unchanged 7× imwheel rule. A separate process watches for bite to exit and restores imwheel, including
 after a crash. If both processes die, check status and use `bite-swap imwheel`.
 The helper refuses an independently started bite daemon. It leaves login
 startup and the original configuration alone. Use the same DISPLAY and
@@ -92,13 +94,15 @@ Pass a UTF-8 file with `bite run --config FILE`. These are the defaults.
 
 ```ini
 factor=1
+momentum=false
 copy=true
 delay_ms=80
 limit=4194304
 ```
 
 Use each key at most once. Blank lines and full-line # comments are allowed.
-Factor accepts 1–32, copy accepts true or false, delay accepts 0–2000 ms
+Factor accepts 1–32 in half steps. Copy and momentum accept true or false.
+Delay accepts 0–2000 ms
 and the payload limit accepts 1–4194304 bytes. Changes require a restart.
 
 `bite import-imwheel ~/.imwheelrc` prints a setting for review. The supported
@@ -113,6 +117,13 @@ increment adds six clicks. Fractions carry until the direction or source
 changes. Extra clicks are capped at 64 per event. XTest sources, modified
 shortcuts and drags are excluded. Scaling checks for existing wheel grabs
 at startup. Never run two accelerators together.
+
+At 17.5×, successive detents add 16 and 17 clicks on top of the originals.
+With `momentum=true`, two or more detents within 90 ms start a short glide.
+After 40 ms the daemon adds up to six clicks, then one fewer every 16 ms
+until stopped. Reversing the wheel, dragging, pausing, changing devices,
+or a modifier or different top-level window at emission cancels the glide.
+Standalone `bite run` keeps momentum off unless configured.
 
 ## Verify
 

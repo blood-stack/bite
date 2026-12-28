@@ -31,3 +31,58 @@ pub fn scale_scroll(delta: i32, step: i32, carry: i32, factor: i32, blocked: boo
     let bounded = std.num.clamp(steps, -limit, limit)
     ScrollResult { clicks: bounded * per_step, carry: remainder }
 }
+
+@derive(Copy)
+pub struct Wheel {
+    pub deadline: i64
+    priv carry: i32
+    priv half: i32
+    priv direction: i32
+    priv last: i64
+    priv speed: i32
+}
+
+pub fn idle_wheel() -> Wheel {
+    Wheel { deadline: 0, carry: 0, half: 0, direction: 0, last: -1, speed: 0 }
+}
+
+/// Count physical steps first. A spare half click survives between detents.
+pub fn wheel_step(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64) -> i32 {
+    let direction: i32 = if delta < 0 { -1 } else { 1 }
+    if direction != w.direction {
+        w = idle_wheel()
+        w.direction = direction
+    }
+    if !cfg.half && !cfg.momentum {
+        let direct = scale_scroll(delta, step, w.carry, cfg.factor, false)
+        w.carry = direct.carry
+        return direct.clicks
+    }
+    let r = scale_scroll(delta, step, w.carry, 2, false)
+    w.carry = r.carry
+    let steps = r.clicks * direction
+    if steps == 0 { return 0 }
+    let halves = if cfg.half { steps + w.half } else { 0 }
+    w.half = halves % 2
+    let extra = (cfg.factor - 1) * steps + halves / 2
+    if cfg.momentum && (cfg.factor > 1 || cfg.half) {
+        let rapid = w.last >= 0 && now - w.last <= 90
+        let gain = if rapid { w.speed + steps * 2 } else { (steps - 1) * 2 }
+        w.speed = std.num.clamp(gain, 0, 6)
+        w.deadline = if w.speed > 0 { now + 40 } else { 0 }
+        w.last = now
+    }
+    direction * std.num.clamp(extra, 0, MAX_EXTRA)
+}
+
+pub fn glide(mut w: Wheel, now: i64) -> i32 {
+    if w.deadline == 0 || now < w.deadline { return 0 }
+    if now - w.deadline > 40 {
+        w = idle_wheel()
+        return 0
+    }
+    let clicks = w.direction * w.speed
+    w.speed = w.speed - 1
+    w.deadline = if w.speed > 0 { now + 16 } else { 0 }
+    clicks
+}

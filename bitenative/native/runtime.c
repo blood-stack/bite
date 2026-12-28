@@ -134,12 +134,12 @@ int32_t bite_wheel_available(void) {
     return interrupted ? 0 : 1;
 }
 
-static bool blocked(void) {
-    Window root, child;
+static bool blocked(Window *child) {
+    Window root;
     int x, y, wx, wy;
     unsigned mask;
     return dragging || paused ||
-        !XQueryPointer(display, DefaultRootWindow(display), &root, &child, &x, &y, &wx, &wy, &mask) ||
+        !XQueryPointer(display, DefaultRootWindow(display), &root, child, &x, &y, &wx, &wy, &mask) ||
         (mask & ~(LockMask | Mod2Mask | Button4Mask | Button5Mask));
 }
 
@@ -183,20 +183,26 @@ static int raw_event(XIRawEvent *e) {
         fields[0] = delta;
         fields[1] = step;
         fields[2] = e->sourceid;
-        fields[3] = blocked();
+        Window child;
+        fields[3] = blocked(&child);
         return SCROLL;
     }
     return WAKE;
 }
 
-void bite_emit(int32_t clicks) {
-    if (dry || !clicks || clicks < -64 || clicks > 64 || blocked()) return;
+int32_t bite_emit(int32_t clicks, int32_t glide) {
+    static Window target;
+    Window child;
+    if (dry || !clicks || clicks < -64 || clicks > 64 || blocked(&child)) return 0;
+    if (glide && child != target) return 0;
+    target = child;
     int button = clicks < 0 ? 4 : 5;
     for (int i = 0; i < abs(clicks); ++i) {
         XTestFakeButtonEvent(display, button, True, CurrentTime);
         XTestFakeButtonEvent(display, button, False, CurrentTime);
     }
     XFlush(display);
+    return 1;
 }
 
 static int dispatch(XEvent *e) {

@@ -176,3 +176,52 @@ test "event above the step cap drops excess" {
     assert r.clicks == 64
     assert r.carry == 0
 }
+
+test "half clicks alternate for exact 17.5x in either direction" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    assert wheel_step(mut w, cfg, 60, 120, 10) == 0
+    assert wheel_step(mut w, cfg, 60, 120, 20) == 16
+    assert w.deadline == 0
+    assert wheel_step(mut w, cfg, 120, 120, 250) == 17
+    assert w.deadline == 0
+    assert wheel_step(mut w, cfg, -240, 120, 260) == -33
+}
+
+test "rapid scroll glides then stops" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    assert wheel_step(mut w, cfg, 120, 120, 10) == 16
+    assert wheel_step(mut w, cfg, 120, 120, 40) == 17
+    assert glide(mut w, 79) == 0
+    assert glide(mut w, 80) == 2
+    assert glide(mut w, 96) == 1
+    assert w.deadline == 0
+    assert glide(mut w, 112) == 0
+}
+
+test "reversal cancels momentum before a full detent" {
+    let cfg = parse_config("factor=7\nmomentum=true")?
+    let w = idle_wheel()
+    assert wheel_step(mut w, cfg, -120, 120, 10) == -6
+    assert wheel_step(mut w, cfg, -120, 120, 25) == -6
+    assert glide(mut w, 65) == -2
+    assert wheel_step(mut w, cfg, 30, 120, 70) == 0
+    assert w.deadline == 0
+}
+
+test "momentum is bounded and stale ticks expire" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    assert wheel_step(mut w, cfg, 12000, 120, 10) == 64
+    assert glide(mut w, 50) == 6
+    assert glide(mut w, 350) == 0
+    assert w.deadline == 0
+}
+
+test "integer settings preserve non-inertial scrolling" {
+    let cfg = parse_config("factor=7")?
+    let w = idle_wheel()
+    assert wheel_step(mut w, cfg, 360, 120, 10) == 18
+    assert w.deadline == 0
+}

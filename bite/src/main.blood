@@ -11,32 +11,41 @@ priv fn daemon(settings: bitecore.Settings, dry: bool, plain: bool) -> i32 needs
         }
         return result
     }
-    if !dry && settings.factor > 1 && bitenative.Native.wheel_available() == 0 {
+    if !dry && (settings.factor > 1 || settings.half) && bitenative.Native.wheel_available() == 0 {
         std.sys.Stdio.eprintln("Wheel buttons already grabbed. Stop the other scroller or use --dry-run.")
         return 5
     }
     let mark = if plain { "" } else { "🖱️ " }
     let mode = if dry { "observing only" } else { "running" }
-    std.sys.Stdio.eprintln("${mark}bite $mode (factor ${settings.factor})")
+    let fraction = if settings.half { ".5" } else { "" }
+    std.sys.Stdio.eprintln("${mark}bite $mode (factor ${settings.factor}${fraction}, momentum=${settings.momentum})")
     let state = bitecore.idle_selection()
     let paused = false
-    let carry: i32 = 0
+    let wheel = bitecore.idle_wheel()
     let device: i32 = 0
     while true {
-        let event = bitenative.Native.next(state.deadline)
+        let deadline = state.deadline
+        if wheel.deadline != 0 && (deadline == 0 || wheel.deadline < deadline) {
+            deadline = wheel.deadline
+        }
+        let event = bitenative.Native.next(deadline)
         if event == 0 { break }
         if event == 1 {
             let source = bitenative.Native.number(2)
-            if source != device { carry = 0; device = source }
+            if source != device { wheel = bitecore.idle_wheel(); device = source }
             let delta = bitenative.Native.number(0)
             let step = bitenative.Native.number(1)
             let blocked = bitenative.Native.number(3) != 0 || paused
-            let r = bitecore.scale_scroll(delta, step, carry, settings.factor, blocked)
-            carry = r.carry
+            let clicks: i32 = 0
+            if blocked {
+                wheel = bitecore.idle_wheel()
+            } else {
+                clicks = bitecore.wheel_step(mut wheel, settings, delta, step, bitenative.Native.now())
+            }
             if dry {
-                std.sys.Stdio.eprintln("wheel delta=$delta extra=${r.clicks} blocked=$blocked")
-            } else if r.clicks != 0 {
-                bitenative.Native.emit(r.clicks)
+                std.sys.Stdio.eprintln("wheel delta=$delta extra=$clicks blocked=$blocked")
+            } else if clicks != 0 && bitenative.Native.emit(clicks, 0) == 0 {
+                wheel = bitecore.idle_wheel()
             }
         } else if event == 2 {
             bitenative.Native.cancel()
@@ -56,9 +65,19 @@ priv fn daemon(settings: bitecore.Settings, dry: bool, plain: bool) -> i32 needs
         } else if event != 8 {
             if event == 5 { paused = true }
             if event == 6 { paused = false }
-            carry = 0
+            wheel = bitecore.idle_wheel()
             bitecore.invalidate(mut state)
             bitenative.Native.cancel()
+        }
+        if wheel.deadline != 0 {
+            let pulse = bitecore.glide(mut wheel, bitenative.Native.now())
+            if pulse != 0 {
+                if dry {
+                    std.sys.Stdio.eprintln("momentum extra=$pulse")
+                } else if bitenative.Native.emit(pulse, 1) == 0 {
+                    wheel = bitecore.idle_wheel()
+                }
+            }
         }
         if state.deadline != 0 && state.deadline <= bitenative.Native.now() {
             let generation = bitecore.begin_read(mut state, bitenative.Native.now())
@@ -96,7 +115,7 @@ fn dispatch(opts: Options) -> i32 needs { bitenative.Native, std.sys.Stdio, std.
             }
             settings = try { bitecore.parse_config(content)? } catch {
                 std.Malformed { .. } => {
-                    std.sys.Stdio.eprintln("${error}Invalid settings. Check factor, copy, delay_ms and limit for duplicates and bounds.")
+                    std.sys.Stdio.eprintln("${error}Invalid settings. Check factor, momentum, copy, delay_ms and limit for duplicates and bounds.")
                     return 2
                 },
             }

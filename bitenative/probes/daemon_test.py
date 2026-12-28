@@ -181,6 +181,35 @@ class Daemon(unittest.TestCase):
         self.path.write_text("factor=4294967297")
         run("run", "--config", self.path, expected=2)
 
+    def test_fast_profile(self):
+        p = self.start("factor=17.5\nmomentum=true\ncopy=false")
+        self.assertEqual(run("status"), b"running\n")
+        run("pause")
+        self.assertEqual(run("status"), b"paused\n")
+        self.assertIsNone(p.poll())
+
+    def test_glide_delivery(self):
+        w = self.d.screen().root.create_window(0, 0, 400, 200, 0, X.CopyFromParent,
+                                               event_mask=X.ButtonPressMask | X.ButtonReleaseMask)
+        w.map()
+        bench = Path(__file__).resolve().parents[2] / "build/bite-measure"
+        self.d.screen().root.change_attributes(event_mask=X.ButtonPressMask | X.ButtonReleaseMask)
+        for leave in (False, True):
+            w.warp_pointer(40, 40)
+            self.d.sync()
+            with subprocess.Popen([bench, "glide"], stdout=subprocess.PIPE, stdin=subprocess.PIPE) as p:
+                self.assertEqual(p.stdout.readline(), b"ready\n")
+                if leave:
+                    self.d.screen().root.warp_pointer(600, 500)
+                    self.d.sync()
+                p.communicate(b"go\n", timeout=4)
+                self.assertEqual(p.returncode, 0)
+            self.d.sync()
+            events = [self.d.next_event() for _ in range(self.d.pending_events())]
+            expected = 33 if leave else 36
+            for kind in (X.ButtonPress, X.ButtonRelease):
+                self.assertEqual(sum(e.type == kind for e in events), expected)
+
     def test_emission_latency(self):
         w = self.d.screen().root.create_window(0, 0, 400, 200, 0, X.CopyFromParent,
                                                event_mask=X.ButtonPressMask | X.ButtonReleaseMask)

@@ -3,13 +3,15 @@ namespace bitecore
 @derive(Copy)
 pub struct Settings {
     factor: i32
+    half: bool
+    momentum: bool
     limit: i32
     delay_ms: i64
     copy: bool
 }
 
 pub fn defaults() -> Settings {
-    Settings { factor: 1, limit: 4194304, delay_ms: 80, copy: true }
+    Settings { half: false, momentum: false, factor: 1, limit: 4194304, delay_ms: 80, copy: true }
 }
 
 pub fn valid_factor(value: i32) -> bool {

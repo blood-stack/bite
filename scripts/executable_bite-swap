@@ -43,9 +43,9 @@ def managed(state: Path) -> int:
     return 0
 
 
-def launch(state: Path, pid: int, args: list[str], factor: int) -> None:
+def launch(state: Path, pid: int, args: list[str], factor: float) -> None:
     config = state.with_suffix(".conf")
-    config.write_text(f"factor={factor}\ncopy=false\n")
+    config.write_text(f"factor={factor:g}\nmomentum=true\ncopy=false\n")
     # Only bite inherits the pipe writer. Its exit (including SIGKILL) wakes the restarter.
     watcher = subprocess.Popen([sys.executable, guard.__file__, str(pid), "lifetime",
                                 "test" if args == guard.TEST_ARGS else "live"],
@@ -88,6 +88,13 @@ def switch(opts: argparse.Namespace, state: Path) -> dict:
     current = "bite" if active else "imwheel" if wheels else "none"
     result = dict(current=current, managed=bool(pid), dry_run=opts.dry_run)
     if opts.action == "status":
+        if pid:
+            lines = state.with_suffix(".conf").read_text().splitlines()
+            profile = dict(line.split("=", 1) for line in lines)
+            factor = float(profile.get("factor", "0"))
+            if not 1 <= factor <= 32 or profile.get("momentum", "false") not in ("true", "false"):
+                raise ValueError("Invalid scroll profile. Run bite-swap imwheel then bite-swap bite.")
+            result.update(factor=factor, momentum=profile.get("momentum") == "true")
         return result
     if active and not pid:
         raise RuntimeError("Independent bite daemon. Stop it yourself after saving any clipboard text.")
@@ -111,8 +118,9 @@ def switch(opts: argparse.Namespace, state: Path) -> dict:
         rule = checked("import-imwheel", str(path))
         if rule.returncode:
             raise ValueError(f"Check {path} for a supported global Up/Down rule.")
-        factor = int(rule.stdout.removeprefix("factor="))
+        factor = min(32, 2.5 * int(rule.stdout.removeprefix("factor=")))
         result["factor"] = factor
+        result["momentum"] = True
         if not opts.dry_run:
             launch(state, original, args, factor)
     elif not opts.dry_run:
@@ -147,13 +155,14 @@ def render(opts: argparse.Namespace, data: dict) -> None:
     if data.get("target", text) != text:
         text += " -> " + data["target"]
     if "factor" in data:
-        text += f" (factor {data['factor']}, clipboard off)"
+        momentum = "on" if data["momentum"] else "off"
+        text += f" (factor {data['factor']:g}, momentum {momentum}, clipboard off)"
     print(("" if opts.plain else "🖱️ ") + ("Dry run  " if opts.dry_run else "Scroller  ") + text)
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="bite-swap", allow_abbrev=False, description=__doc__,
-                                     epilog="Uses DISPLAY, XDG_RUNTIME_DIR and ~/.imwheelrc. No startup edits. "
+                                     epilog="DISPLAY, XDG_RUNTIME_DIR, ~/.imwheelrc. 2.5x plus momentum. "
                                             "Exit 0 success, 2 input, 3 runtime, 130 interrupted.")
     parser.add_argument("action", nargs="?", default="toggle", choices=("toggle", "status", "bite", "imwheel"),
                         help="default toggle, or select a scroller explicitly")
