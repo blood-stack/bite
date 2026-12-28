@@ -25,3 +25,16 @@ Three new regressions failed before implementation and passed afterward.
 The 40 scroll cases include quarters, halves and ten steps 12 ms apart.
 Native 158/158 and daemon 21/21 passed. Chrome delivered 510 pixels for
 each simulated quarter in ten runs. The installed daemon was restarted.
+
+## Double the managed profile
+
+- [x] Verify the old dry run returned 17.5 and both new 35× tests failed.
+- [x] Use five times the imported factor, capped at 35. Shorten delivery
+  to 2 ms between batches above 32 queued clicks for factors above 32.
+  Keep the existing queue limit, momentum, guards and imwheel rule.
+- [x] Check 160 native tests, 22 daemon tests and five switcher tests.
+  Confirm the installed 35× session matches the built binary.
+
+All five local Chrome trials traveled 4200 pixels. The plain comparison
+page traveled 4200 four times and 3760 once despite receiving 4200 delta
+units. Actual travel can vary. Physical feel still requires user testing.

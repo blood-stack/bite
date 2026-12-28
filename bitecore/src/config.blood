@@ -49,7 +49,7 @@ pub fn parse_config(text: str) -> Settings fails { std.Malformed } {
             }
             settings.half = pieces.len() == 2
             let parsed = parse_decimal(pieces[0])?
-            if parsed < 1 || parsed > 32 || (parsed == 32 && settings.half) {
+            if parsed < 1 || parsed > 35 || (parsed == 35 && settings.half) {
                 fail std.Malformed { at: 0 }
             }
             settings.factor = parsed.to_i32()

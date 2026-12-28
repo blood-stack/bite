@@ -37,8 +37,8 @@ test "smallest factor accepted" {
 }
 
 test "largest factor accepted" {
-    let settings = parse_config("factor=32")?
-    assert settings.factor == 32
+    let settings = parse_config("factor=35")?
+    assert settings.factor == 35
 }
 
 test "zero factor rejected" {
@@ -46,7 +46,7 @@ test "zero factor rejected" {
 }
 
 test "oversized factor rejected" {
-    assert config_rejected("factor=33")
+    assert config_rejected("factor=36")
 }
 
 test "nonnumeric factor rejected" {
@@ -268,7 +268,7 @@ test "reject narrowing overflow before conversion" {
 }
 
 test "only half steps within bounds and strict momentum accepted" {
-    assert config_rejected("factor=32.5")
+    assert config_rejected("factor=35.5")
     assert config_rejected("factor=1.25")
     assert config_rejected("factor=3.5.5")
     assert config_rejected("momentum=yes")

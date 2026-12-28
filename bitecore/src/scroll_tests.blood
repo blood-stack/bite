@@ -18,7 +18,7 @@ test "triple factor emits two extra impulses" {
     assert r.carry == 0
 }
 
-test "largest factor emits thirty-one extra impulses" {
+test "factor 32 emits thirty-one extra impulses" {
     let r = scale_scroll(120, 120, 0, 32, false)
     assert r.clicks == 31
     assert r.carry == 0
@@ -118,7 +118,7 @@ test "zero factor is invalid and drops carry" {
 }
 
 test "oversized factor is invalid and drops carry" {
-    let r = scale_scroll(120, 120, 50, 33, false)
+    let r = scale_scroll(120, 120, 50, 36, false)
     assert r.clicks == 0
     assert r.carry == 0
 }
@@ -302,5 +302,37 @@ test "fast turns keep base travel without a long backlog" {
         now = now + 1
     }
     assert count == 165 + 21
+    assert w.deadline == 0
+}
+
+test "35x delivers 34 extras over four quarter reports" {
+    let cfg = parse_config("factor=35\nmomentum=true")?
+    let w = idle_wheel()
+    let total: i32 = 0
+    let now: i64 = 0
+    while now < 80 {
+        if now % 20 == 0 {
+            total = total + paced_step(mut w, cfg, 30, 120, now)
+        }
+        total = total + glide(mut w, now)
+        now = now + 1
+    }
+    assert total == 34
+    assert w.deadline == 0
+}
+
+test "35x sustains ten fast detents and a bounded glide" {
+    let cfg = parse_config("factor=35\nmomentum=true")?
+    let w = idle_wheel()
+    let total: i32 = 0
+    let now: i64 = 0
+    while now < 240 {
+        if now < 120 && now % 12 == 0 {
+            total = total + paced_step(mut w, cfg, -120, 120, now)
+        }
+        total = total + glide(mut w, now)
+        now = now + 1
+    }
+    assert total == -361
     assert w.deadline == 0
 }

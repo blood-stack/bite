@@ -15,5 +15,5 @@ pub fn defaults() -> Settings {
 }
 
 pub fn valid_factor(value: i32) -> bool {
-    value >= 1 && value <= 32
+    value >= 1 && value <= 35
 }

@@ -57,11 +57,11 @@ bite-swap --dry-run
 
 | Command | Effect |
 | --- | --- |
-| `bite-swap bite` | Use 2.5× the imported factor (maximum 32), enable momentum and disable automatic copying. |
+| `bite-swap bite` | Use 5× the imported factor (maximum 35), enable momentum and disable automatic copying. |
 | `bite-swap imwheel` | Stop the managed bite process and restore imwheel. Also starts imwheel if neither is running. |
 | `bite-swap` | Toggle the current scroller. Explicit targets are safe to repeat. |
 
-With a 7× imwheel rule, bite-swap starts bite at **17.5×**. Check the
+With a 7× imwheel rule, bite-swap starts bite at **35×**. Check the
 managed settings with `bite-swap status`. Switching back restores the
 unchanged 7× imwheel rule. A separate process watches for bite to exit and restores imwheel, including
 after a crash. If both processes die, check status and use `bite-swap imwheel`.
@@ -101,7 +101,7 @@ limit=4194304
 ```
 
 Use each key at most once. Blank lines and full-line # comments are allowed.
-Factor accepts 1–32 in half steps. Copy and momentum accept true or false.
+Factor accepts 1–35 in half steps. Copy and momentum accept true or false.
 Delay accepts 0–2000 ms
 and the payload limit accepts 1–4194304 bytes. Changes require a restart.
 
@@ -118,12 +118,12 @@ changes. Extra clicks are capped at 64 per event. XTest sources, modified
 shortcuts and drags are excluded. Scaling checks for existing wheel grabs
 at startup. Never run two accelerators together.
 
-At 17.5×, successive detents add 16 and 17 clicks on top of the originals.
+At 35×, one full detent adds 34 clicks on top of the original.
 With `momentum=true` and a factor of 8 or more, bite scales partial
-wheel movement as it arrives. A quarter of a detent at 17.5×
-usually adds four clicks immediately. Fractional clicks carry forward.
+wheel movement as it arrives. A quarter of a detent at 35×
+adds eight or nine clicks. Fractional clicks carry forward.
 Bite sends up to five clicks immediately and batches the rest in groups
-of up to six, spaced 4–16 ms apart depending on the input and backlog.
+of up to six, spaced 2–16 ms apart depending on the input and backlog.
 The queue holds at most 64 clicks and drops excess
 during sustained fast input. Two or more detents within 90 ms add a short
 glide after queued clicks finish.
