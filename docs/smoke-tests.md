@@ -103,3 +103,14 @@ thermometer and speaker away from their limits. Then scroll in a normal app.
 
 **Expected** Each notch changes the bar by 250 K or five volume points.
 No glide follows. Other apps keep their configured acceleration.
+
+## Single-notch Chrome travel
+
+**Action** Run `scripts/probe daemon --details`. On a disposable Xvfb
+display, focus the main column of a long page at the top in Chrome. Send
+one button-5 pair followed by `printf go | build/bite-measure paced` on
+that display. Record both the wheel delta sum and settled scrollY.
+
+**Expected** The fixture adds 16 pairs in groups of 5, 6 and 5. At 120
+pixels per tick, expect 2040 pixels including the original. Moving to a
+different window after the first batch cancels the remaining clicks.

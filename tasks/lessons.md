@@ -10,3 +10,5 @@ A child started after ignoring a signal can inherit the ignored disposition.
 Test the replacement process can stop again after restoration.
 
 Check wheel delivery through the actual i3 frame. The root pointer query returns the frame, not the BloodBar client.
+
+Compare Chrome's final scrollY with summed wheel deltas. Identical input can produce different travel when clicks arrive together.

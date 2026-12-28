@@ -225,3 +225,42 @@ test "integer settings preserve non-inertial scrolling" {
     assert wheel_step(mut w, cfg, 360, 120, 10) == 18
     assert w.deadline == 0
 }
+
+test "pace one boosted physical click as six six five including original" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    assert paced_step(mut w, cfg, 120, 120, 0) == 5
+    assert w.deadline == 16
+    assert glide(mut w, 15) == 0
+    assert glide(mut w, 16) == 6
+    assert glide(mut w, 32) == 5
+    assert w.deadline == 0
+    assert paced_step(mut w, cfg, 120, 120, 35) == 5
+    assert glide(mut w, 51) == 6
+    assert glide(mut w, 67) == 6
+    assert glide(mut w, 75) == 2
+    assert glide(mut w, 91) == 1
+}
+
+test "a reversal drops pending batches even on partial travel" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    assert paced_step(mut w, cfg, -120, 120, 10) == -5
+    assert paced_step(mut w, cfg, 30, 120, 12) == 0
+    assert glide(mut w, 26) == 0
+    assert w.deadline == 0
+}
+
+test "a rapid pair retains the first deadline and drains before momentum" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    assert paced_step(mut w, cfg, 120, 120, 0) == 5
+    assert paced_step(mut w, cfg, 120, 120, 5) == 5
+    assert w.deadline == 16
+    assert glide(mut w, 16) == 6
+    assert glide(mut w, 32) == 6
+    assert glide(mut w, 48) == 6
+    assert glide(mut w, 64) == 5
+    assert glide(mut w, 80) == 2
+    assert glide(mut w, 96) == 1
+}

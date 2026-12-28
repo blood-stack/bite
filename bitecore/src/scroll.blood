@@ -40,10 +40,11 @@ pub struct Wheel {
     priv direction: i32
     priv last: i64
     priv speed: i32
+    priv pending: i32
 }
 
 pub fn idle_wheel() -> Wheel {
-    Wheel { deadline: 0, carry: 0, half: 0, direction: 0, last: -1, speed: 0 }
+    Wheel { deadline: 0, carry: 0, half: 0, direction: 0, last: -1, speed: 0, pending: 0 }
 }
 
 /// Count physical steps first. A spare half click survives between detents.
@@ -75,11 +76,37 @@ pub fn wheel_step(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64) 
     direction * std.num.clamp(extra, 0, MAX_EXTRA)
 }
 
+/// Keep the first group small because the original physical click also reaches Chrome.
+pub fn paced_step(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64) -> i32 {
+    if w.pending != 0 && now - w.deadline > 40 { w = idle_wheel() }
+    let next = w.deadline
+    let clicks = wheel_step(mut w, cfg, delta, step, now)
+    if clicks == 0 || !cfg.momentum || cfg.factor <= 7 { return clicks }
+    let count = clicks * w.direction
+    let first = std.num.clamp(count, 0, 5)
+    let queued = w.pending > 0
+    w.pending = std.num.clamp(w.pending + count - first, 0, MAX_EXTRA)
+    if w.pending > 0 {
+        w.deadline = if queued { next } else { now + 16 }
+    }
+    first * w.direction
+}
+
 pub fn glide(mut w: Wheel, now: i64) -> i32 {
     if w.deadline == 0 || now < w.deadline { return 0 }
     if now - w.deadline > 40 {
         w = idle_wheel()
         return 0
+    }
+    if w.pending > 0 {
+        let batch = std.num.clamp(w.pending, 1, 6)
+        w.pending = w.pending - batch
+        w.deadline = now + 16
+        if w.pending == 0 {
+            if w.speed == 0 { w.deadline = 0 }
+            else if now < w.last + 40 { w.deadline = w.last + 40 }
+        }
+        return batch * w.direction
     }
     let clicks = w.direction * w.speed
     w.speed = w.speed - 1

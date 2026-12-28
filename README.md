@@ -119,8 +119,12 @@ shortcuts and drags are excluded. Scaling checks for existing wheel grabs
 at startup. Never run two accelerators together.
 
 At 17.5×, successive detents add 16 and 17 clicks on top of the originals.
-With `momentum=true`, two or more detents within 90 ms start a short glide.
-After 40 ms the daemon adds up to six clicks, then one fewer every 16 ms
+With `momentum=true` and a factor of 8 or more, bite sends five extra
+clicks immediately and up to six every 16 ms. This helps Chrome travel
+the full distance. The queue holds at most 64 clicks and drops excess
+during sustained fast input. Two or more detents within 90 ms add a short
+glide after queued clicks finish.
+At least 40 ms after the last detent, the daemon adds up to six clicks, then one fewer every 16 ms
 until stopped. Reversing the wheel, dragging, pausing, changing devices,
 or a modifier or different top-level window at emission cancels the glide.
 Standalone `bite run` keeps momentum off unless configured.

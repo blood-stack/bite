@@ -40,7 +40,7 @@ priv fn daemon(settings: bitecore.Settings, dry: bool, plain: bool) -> i32 needs
             if blocked {
                 wheel = bitecore.idle_wheel()
             } else {
-                clicks = bitecore.wheel_step(mut wheel, settings, delta, step, bitenative.Native.now())
+                clicks = bitecore.paced_step(mut wheel, settings, delta, step, bitenative.Native.now())
             }
             if dry {
                 std.sys.Stdio.eprintln("wheel delta=$delta extra=$clicks blocked=$blocked")
@@ -73,7 +73,7 @@ priv fn daemon(settings: bitecore.Settings, dry: bool, plain: bool) -> i32 needs
             let pulse = bitecore.glide(mut wheel, bitenative.Native.now())
             if pulse != 0 {
                 if dry {
-                    std.sys.Stdio.eprintln("momentum extra=$pulse")
+                    std.sys.Stdio.eprintln("scheduled extra=$pulse")
                 } else if bitenative.Native.emit(pulse, 1) == 0 {
                     wheel = bitecore.idle_wheel()
                 }

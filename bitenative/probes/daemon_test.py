@@ -210,7 +210,13 @@ class Daemon(unittest.TestCase):
                 bar.destroy()
                 self.assertEqual(sum(e.type == X.ButtonPress for e in events), 1)
 
+    def test_paced_delivery(self):
+        self.check_delivery("paced", 5, 16)
+
     def test_glide_delivery(self):
+        self.check_delivery("glide", 33, 36)
+
+    def check_delivery(self, mode, initial, total):
         w = self.d.screen().root.create_window(0, 0, 400, 200, 0, X.CopyFromParent,
                                                event_mask=X.ButtonPressMask | X.ButtonReleaseMask)
         w.map()
@@ -219,7 +225,7 @@ class Daemon(unittest.TestCase):
         for leave in (False, True):
             w.warp_pointer(40, 40)
             self.d.sync()
-            with subprocess.Popen([bench, "glide"], stdout=subprocess.PIPE, stdin=subprocess.PIPE) as p:
+            with subprocess.Popen([bench, mode], stdout=subprocess.PIPE, stdin=subprocess.PIPE) as p:
                 self.assertEqual(p.stdout.readline(), b"ready\n")
                 if leave:
                     self.d.screen().root.warp_pointer(600, 500)
@@ -228,7 +234,7 @@ class Daemon(unittest.TestCase):
                 self.assertEqual(p.returncode, 0)
             self.d.sync()
             events = [self.d.next_event() for _ in range(self.d.pending_events())]
-            expected = 33 if leave else 36
+            expected = initial if leave else total
             for kind in (X.ButtonPress, X.ButtonRelease):
                 self.assertEqual(sum(e.type == kind for e in events), expected)
 
