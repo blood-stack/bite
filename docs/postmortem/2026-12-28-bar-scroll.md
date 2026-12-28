@@ -14,3 +14,8 @@ The managed daemon was rebuilt and restarted. Physical feel remains untested.
 
 The swap suite requires its private Xvfb display. Its safety check rejected
 a bare invocation. All five tests passed inside Xvfb.
+
+A repeat live pointer probe matched only one of three hardcoded positions.
+Check actual pointer and frame IDs before interpreting an unmatched position.
+After synchronizing the warp and logging coordinates, all three frame IDs
+matched the live window tree. The transient mismatch remains unexplained.
