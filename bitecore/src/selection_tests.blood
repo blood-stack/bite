@@ -1,0 +1,228 @@
+namespace bitecore
+
+test "idle selection has no deadline and cannot be read" {
+    let s = idle_selection()
+    assert s.deadline == 0
+    assert begin_read(mut s, 1000) == 0
+    assert s.deadline == 0
+}
+
+test "idle selection rejects every read" {
+    let s = idle_selection()
+    assert !accept_read(mut s, 0, 0, 0, 0)
+    assert !accept_read(mut s, 1, 7, 10, 4096)
+}
+
+test "selecting an owner schedules a settle deadline" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 1000, 80)
+    assert s.deadline == 1080
+}
+
+test "selection is not readable before the settle deadline" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 1000, 80)
+    assert begin_read(mut s, 1000) == 0
+    assert begin_read(mut s, 1079) == 0
+    assert s.deadline == 1080
+}
+
+test "selection becomes readable at the settle deadline" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 1000, 80)
+    assert begin_read(mut s, 1080) == 1
+    assert s.deadline == 0
+}
+
+test "zero delay is readable immediately" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 500, 0)
+    assert s.deadline == 500
+    assert begin_read(mut s, 500) == 1
+}
+
+test "negative delay is treated as no delay" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 500, -20)
+    assert begin_read(mut s, 500) == 1
+}
+
+test "repeated reads of a ready selection share one generation" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 10)
+    let first = begin_read(mut s, 10)
+    let second = begin_read(mut s, 20)
+    assert first == 1
+    assert second == first
+}
+
+test "a zero owner clears an active selection" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 10)
+    assert begin_read(mut s, 10) == 1
+    select_owner(mut s, 0, 20, 10)
+    assert s.deadline == 0
+    assert begin_read(mut s, 40) == 0
+}
+
+test "a bounded read is accepted" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert accept_read(mut s, generation, 41, 1024, 4096)
+}
+
+test "a read exactly at the bound is accepted" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert accept_read(mut s, generation, 41, 4096, 4096)
+}
+
+test "an empty read at a zero bound is accepted" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert accept_read(mut s, generation, 41, 0, 0)
+}
+
+test "an oversized read is rejected" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert !accept_read(mut s, generation, 41, 4097, 4096)
+}
+
+test "a negative size is rejected" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert !accept_read(mut s, generation, 41, -1, 4096)
+}
+
+test "a negative limit is rejected" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert !accept_read(mut s, generation, 41, 0, -1)
+}
+
+test "a read before settling is rejected" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 80)
+    assert !accept_read(mut s, 1, 41, 10, 4096)
+}
+
+test "a stale owner is rejected" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert !accept_read(mut s, generation, 42, 10, 4096)
+    assert accept_read(mut s, generation, 41, 10, 4096)
+}
+
+test "a stale generation is rejected" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert !accept_read(mut s, generation + 1, 41, 10, 4096)
+    assert accept_read(mut s, generation, 41, 10, 4096)
+}
+
+test "an accepted read cannot be accepted twice" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert accept_read(mut s, generation, 41, 10, 4096)
+    assert !accept_read(mut s, generation, 41, 10, 4096)
+}
+
+test "an accepted selection cannot begin another read" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert accept_read(mut s, generation, 41, 10, 4096)
+    assert begin_read(mut s, 0) == 0
+    assert s.deadline == 0
+}
+
+test "a rejected read does not consume the selection" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    assert !accept_read(mut s, generation, 41, 5000, 4096)
+    assert begin_read(mut s, 10) == generation
+    assert accept_read(mut s, generation, 41, 10, 4096)
+}
+
+test "a new owner invalidates an earlier generation" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let first = begin_read(mut s, 0)
+    select_owner(mut s, 42, 10, 10)
+    let second = begin_read(mut s, 20)
+    assert second > first
+    assert !accept_read(mut s, first, 41, 10, 4096)
+    assert accept_read(mut s, second, 42, 10, 4096)
+}
+
+test "invalidate clears a settling selection" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 80)
+    invalidate(mut s)
+    assert s.deadline == 0
+    assert begin_read(mut s, 80) == 0
+}
+
+test "invalidate rejects a pending read from the same owner" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let generation = begin_read(mut s, 0)
+    invalidate(mut s)
+    assert !accept_read(mut s, generation, 41, 10, 4096)
+    assert begin_read(mut s, 0) == 0
+}
+
+test "invalidate preserves the generation counter" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let first = begin_read(mut s, 0)
+    invalidate(mut s)
+    select_owner(mut s, 41, 10, 0)
+    let second = begin_read(mut s, 10)
+    assert second > first
+    assert !accept_read(mut s, first, 41, 10, 4096)
+    assert accept_read(mut s, second, 41, 10, 4096)
+}
+
+test "a duplicate owner claim starts a new generation" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 10)
+    let first = begin_read(mut s, 10)
+    select_owner(mut s, 41, 20, 10)
+    assert !accept_read(mut s, first, 41, 10, 4096)
+    let second = begin_read(mut s, 30)
+    assert second > first
+    assert accept_read(mut s, second, 41, 10, 4096)
+}
+
+test "independent selections do not share state" {
+    let a = idle_selection()
+    let b = idle_selection()
+    select_owner(mut a, 41, 0, 0)
+    select_owner(mut b, 42, 0, 100)
+    assert begin_read(mut a, 0) == 1
+    assert begin_read(mut b, 0) == 0
+    assert begin_read(mut b, 100) == 1
+}
+
+test "a fresh selection after a completed read is readable" {
+    let s = idle_selection()
+    select_owner(mut s, 41, 0, 0)
+    let first = begin_read(mut s, 0)
+    assert accept_read(mut s, first, 41, 10, 4096)
+    select_owner(mut s, 43, 5, 0)
+    let second = begin_read(mut s, 5)
+    assert second > first
+    assert accept_read(mut s, second, 43, 10, 4096)
+}

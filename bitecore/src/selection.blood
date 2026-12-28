@@ -1,0 +1,114 @@
+namespace bitecore
+
+/// A deterministic snapshot of one X11 selection handoff.
+///
+/// `deadline` is the event-loop wake time while the owner event settles
+/// (`now + delay`), and zero when the selection is idle, readable or
+/// consumed. Every call takes the state by `mut` value and performs no
+/// I/O, so transitions are reproducible from the same inputs.
+@derive(Copy)
+pub struct Selection {
+    /// Wake time for a settling selection, or 0 when there is nothing to wait for.
+    pub deadline: i64
+    priv owner: i64
+    priv generation: i64
+    priv settling: bool
+    priv ready: bool
+    priv consumed: bool
+}
+
+/// A selection with no owner, no pending read and no deadline.
+pub fn idle_selection() -> Selection {
+    Selection {
+        deadline: 0,
+        owner: 0,
+        generation: 0,
+        settling: false,
+        ready: false,
+        consumed: false,
+    }
+}
+
+/// Record a new selection owner and start its settle delay.
+///
+/// A zero owner is the X11 `None` window, so it clears the selection. Any
+/// claim, including a duplicate claim from the same owner, starts a fresh
+/// generation and invalidates reads begun under the previous generation.
+/// A negative delay settles at `now`.
+pub fn select_owner(mut s: Selection, owner: i64, now: i64, delay: i64) {
+    if owner == 0 {
+        s.deadline = 0
+        s.owner = 0
+        s.settling = false
+        s.ready = false
+        s.consumed = false
+        return
+    }
+    let wait = if delay > 0 { delay } else { 0 }
+    s.owner = owner
+    s.generation = s.generation + 1
+    s.settling = true
+    s.ready = false
+    s.consumed = false
+    s.deadline = now + wait
+}
+
+/// Drop the selection and every pending read.
+///
+/// The event loop calls this for pause, drag and ownership loss. The
+/// generation counter is preserved so an older captured generation can
+/// never be accepted after a later selection reuses the same owner.
+pub fn invalidate(mut s: Selection) {
+    s.deadline = 0
+    s.owner = 0
+    s.settling = false
+    s.ready = false
+    s.consumed = false
+}
+
+/// Return the readable generation, or 0 while settling or idle.
+///
+/// At or after the settle deadline the selection becomes ready. Repeated
+/// calls while ready return the same generation so duplicate read requests
+/// stay idempotent; a consumed selection returns 0.
+pub fn begin_read(mut s: Selection, now: i64) -> i64 {
+    if s.owner == 0 {
+        return 0
+    }
+    if s.consumed {
+        return 0
+    }
+    if s.settling {
+        if now < s.deadline {
+            return 0
+        }
+        s.settling = false
+        s.ready = true
+        s.deadline = 0
+    }
+    if s.ready {
+        return s.generation
+    }
+    0
+}
+
+/// Accept one bounded read for the current generation and owner.
+///
+/// Returns false without changing state for a stale generation, a stale
+/// owner, a selection that is not ready, a duplicate acceptance, a
+/// negative size or limit, or a size above `limit`. The first valid
+/// acceptance consumes the read.
+pub fn accept_read(mut s: Selection, generation: i64, owner: i64, size: i32, limit: i32) -> bool {
+    if !s.ready || s.consumed {
+        return false
+    }
+    if generation != s.generation || owner != s.owner {
+        return false
+    }
+    if limit < 0 || size < 0 || size > limit {
+        return false
+    }
+    s.ready = false
+    s.consumed = true
+    true
+}
