@@ -9,6 +9,15 @@
 <output></output>
 <p>alpha café beta gamma</p>
 <script>
+  const goal = location.hash === '#both' ? 720 : 360;
+  if (location.hash) {
+    const prompt = document.querySelector('p');
+    prompt.style.cssText = 'margin:48px;position:static;white-space:normal;font:32px sans-serif';
+    const ask = goal === 360 ? 'Scroll down three slow clicks with one mouse.' :
+      'Scroll down three clicks with each mouse.';
+    prompt.textContent = 'Get ready…';
+    setTimeout(() => { prompt.textContent = delta >= goal ? 'Stop scrolling.' : ask; }, 1400);
+  }
   let count = 0, delta = 0, up = 0;
   function report() {
     const zoom = Math.round(devicePixelRatio * 100);
@@ -20,6 +29,7 @@
   addEventListener('wheel', e => {
     count++;
     delta += Math.max(0, e.deltaY);
+    if (location.hash && delta >= goal) document.querySelector('p').textContent = 'Stop scrolling.';
     up += Math.max(0, -e.deltaY);
     report();
   }, {passive: false});

@@ -159,9 +159,11 @@ static int physical(Display *d, Window w) {
     int n = 0;
     XIDeviceInfo *devices = XIQueryDevice(d, XIAllDevices, &n);
     if (!devices || n < 1) return 2;
-    int *ticks = calloc((size_t)n, sizeof *ticks);
+    struct Sample { int buttons; double motion, increment; };
+    struct Sample *ticks = calloc((size_t)n, sizeof *ticks);
     if (!ticks) return 2;
-    unsigned char bits[XIMaskLen(XI_RawButtonPress)] = {0};
+    unsigned char bits[XIMaskLen(XI_RawMotion)] = {0};
+    XISetMask(bits, XI_RawMotion);
     XISetMask(bits, XI_RawButtonPress);
     XIEventMask mask = {XIAllMasterDevices, sizeof bits, bits};
     XISelectEvents(d, DefaultRootWindow(d), &mask, 1);
@@ -182,9 +184,10 @@ static int physical(Display *d, Window w) {
         XNextEvent(d, &e);
         if (e.type != GenericEvent || e.xcookie.extension != xi_opcode ||
             !XGetEventData(d, &e.xcookie)) continue;
-        if (e.xcookie.evtype == XI_RawButtonPress) {
+        if (e.xcookie.evtype == XI_RawButtonPress || e.xcookie.evtype == XI_RawMotion) {
             XIRawEvent *raw = e.xcookie.data;
-            if (raw->detail == 5 && inside(d, w)) {
+            int motion = e.xcookie.evtype == XI_RawMotion;
+            if (motion || raw->detail == 5) {
                 for (int i = 0; i < n; ++i) {
                     XIDeviceInfo *dev = &devices[i];
                     if (dev->deviceid != raw->sourceid || dev->use != XISlavePointer ||
@@ -193,7 +196,21 @@ static int physical(Display *d, Window w) {
                         if (dev->classes[j]->type != XIScrollClass) continue;
                         XIScrollClassInfo *axis = (XIScrollClassInfo *)dev->classes[j];
                         if (axis->scroll_type != XIScrollTypeVertical) continue;
-                        ++ticks[i];
+                        int number = axis->number;
+                        if (motion && (number < 0 || number >= raw->valuators.mask_len * 8 ||
+                                       !XIMaskIsSet(raw->valuators.mask, number))) continue;
+                        if (!inside(d, w)) break;
+                        ticks[i].increment = axis->increment;
+                        if (motion) {
+                            int index = 0;
+                            for (int k = 0; k < number; ++k)
+                                if (XIMaskIsSet(raw->valuators.mask, k)) ++index;
+                            double value = raw->valuators.values[index];
+                            if (value * axis->increment > 0)
+                                ticks[i].motion += value;
+                        } else {
+                            ++ticks[i].buttons;
+                        }
                         break;
                     }
                 }
@@ -202,7 +219,8 @@ static int physical(Display *d, Window w) {
         XFreeEventData(d, &e.xcookie);
     }
     for (int i = 0; i < n; ++i)
-        if (ticks[i]) printf("%d ", ticks[i]);
+        if (ticks[i].buttons || ticks[i].motion)
+            printf("%d,%.6f,%.6f ", ticks[i].buttons, ticks[i].motion, ticks[i].increment);
     putchar('\n');
     free(ticks);
     XIFreeDeviceInfo(devices);

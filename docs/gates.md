@@ -112,8 +112,20 @@ that a down/up pair contaminated the downward counter (240 instead of 120).
 The corrected counter passed the regression. The repeat window captured
 zero ticks and exited 1. Only one mouse was available.
 
-Repeat the [physical baseline](smoke-tests.md#physical-baseline) with
-deliberate downward detents, then repeat with both mice. Compare real
-delivery and scroll valuators against the isolated results before choosing
-a mechanism. No candidate filter ran on the real display. No cutover,
-feature cards or daemon work is authorized by these measurements.
+## One-mouse follow-up
+
+Day 0 now uses a single mouse. Final acceptance still requires both.
+The corrected desktop run saw six downward button ticks and 750 downward
+Chrome units (exit 1). The Xvfb calibration predicts 720 for six ticks.
+The 30-unit difference could be fractional scrolling. The measurement
+does not establish that explanation.
+
+The observer now reports XI2 vertical motion and the advertised increment
+alongside the discrete count for each source. It ignores ordinary pointer
+movement. The follow-up window had no downward events (exit 1). Both live
+runs restored the two root grabs and the original imwheel configuration.
+
+Repeat the [physical baseline](smoke-tests.md#physical-baseline) with one
+mouse. Compare downward axis movement, button counts and Chrome delivery
+before choosing a mechanism. Reserve the two-mouse measurement for final
+acceptance. No candidate filter ran on the real display.

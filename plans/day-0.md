@@ -19,7 +19,8 @@ chain, terminal bindings and user configuration.
 - [x] G1. Pin the workspace and execute a native call that must return 1.
   Stop on failure.
 - [ ] G2. Compare guarded passive grabs and XI2 on Xvfb. Measure Chrome,
-  modifiers, dragging, alternate screen, bursts, termination and both real mice.
+  modifiers, dragging, alternate screen, bursts, termination and one physical mouse.
+- [ ] At final acceptance, repeat with both mice before cutover.
 - [x] G3. Verify selection gestures, release and ownership events, encoding,
   OSC 52 and tmux in each terminal.
 - [x] G4. Exercise clipboard targets, bounded INCR both ways, timeout, ownership
@@ -82,3 +83,17 @@ injection. Verify duplicate selections, pause/resume, restart and forced
 termination. Require zero recursion, stuck grabs or broken shortcuts,
 decision-to-emission p95 below 1 ms, idle CPU below 0.1%, idle RSS below
 10 MiB and a separate peak-transfer measurement before cutover.
+
+## One-mouse baseline
+
+The user approved deferring the second device to final acceptance.
+`test: separate one-mouse baseline from final acceptance` updates the
+desktop probe and preserves the stricter `scripts/probe both` check.
+
+The one-mouse assertion first failed on [3] and 360. The updated classifier
+passed that case and rejected it for final acceptance. The parser initially
+failed to import. After implementation `scripts/probe all --details` passed
+27 tests, exit 0. The native check, Blood check and lint, and Python lint
+passed. The desktop runs exited 1 with six ticks and 750 units, then no
+new input. See the gate record. G2 still needs a controlled single-mouse
+measurement. Keep the existing scroller active.

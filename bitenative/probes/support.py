@@ -65,10 +65,11 @@ def window(d, marker):
     return until(find, f"{marker} window missing", timeout=12)
 
 
-def chrome_command(profile):
+def chrome_command(profile, mode=""):
+    fragment = f"#{mode}" if mode else ""
     HERE = Path(__file__).resolve().parent
     return ["/usr/bin/google-chrome", "--ozone-platform=x11", "--no-first-run",
             "--no-default-browser-check", "--disable-background-networking",
             "--disable-sync", "--disable-extensions", "--disable-gpu",
             "--window-size=900,640", "--window-position=10,10",
-            f"--user-data-dir={profile}", f"--app={(HERE / 'fixture.html').as_uri()}"]
+            f"--user-data-dir={profile}", f"--app={(HERE / 'fixture.html').as_uri()}{fragment}"]

@@ -10,10 +10,20 @@ from live import measure, matches_baseline
 
 class Live(unittest.TestCase):
     def test_physical_baseline(self):
+        self.assertTrue(matches_baseline([3], 360))
+        self.assertFalse(matches_baseline([3], 360, final=True))
+        self.assertTrue(matches_baseline([3, 3], 720, final=True))
+        self.assertFalse(matches_baseline([3], 720))
         self.assertFalse(matches_baseline([], 0))
         self.assertFalse(matches_baseline([1, 5], 720))
         self.assertFalse(matches_baseline([3, 3], 120))
         self.assertTrue(matches_baseline([3, 3], 720))
+
+    def test_scroll_evidence(self):
+        from live import parse_motion
+        self.assertEqual(parse_motion("6,750,120"), ([6], [750.0], [120.0]))
+        self.assertEqual(parse_motion("0,30,120 3,360,120"), ([0, 3], [30.0, 360.0], [120.0, 120.0]))
+        self.assertEqual(parse_motion(""), ([], [], []))
 
     def test_one_supervised_window(self):
         d = connect()

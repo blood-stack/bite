@@ -34,7 +34,7 @@ def run(args, command, env=None, timeout=90):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    choices = ["inventory", "wheel", "apps", "clipboard", "supervisor", "live", "desktop", "all"]
+    choices = ["inventory", "wheel", "apps", "clipboard", "supervisor", "live", "desktop", "both", "all"]
     parser.add_argument("suite", choices=choices, default="all", nargs="?")
     parser.add_argument("--plain", action="store_true")
     parser.add_argument("--details", action="store_true")
@@ -46,11 +46,11 @@ def main():
         if args.suite == "inventory":
             run(args, [binary, "inventory"])
             return
-        if args.suite == "desktop":
+        if args.suite in ("desktop", "both"):
             sys.path.insert(0, str(PROBES))
             from live import desktop
             try:
-                return desktop(binary, args.plain)
+                return desktop(binary, args.plain, final=args.suite == "both")
             except Exception as exc:
                 if args.details:
                     raise

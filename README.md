@@ -23,5 +23,5 @@ apps, clipboard, supervisor and live. The live suite rehearses on Xvfb.
 Both scripts support --plain and --details.
 
 See [measurements](docs/gates.md), [desktop checks and rollback](docs/smoke-tests.md)
-and [the implementation plan](plans/day-0.md). Only the explicit desktop
-probe pauses the real imwheel. The inventory command is read-only.
+and [the implementation plan](plans/day-0.md). Only the desktop and both probes pause
+the real imwheel. Day 0 uses one mouse. Final acceptance requires both. The inventory command is read-only.

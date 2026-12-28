@@ -28,11 +28,17 @@ def find_browser(d, pid):
     return None
 
 
-def measure(binary, args, seconds, plain=False):
+def parse_motion(line):
+    samples = [part.split(",") for part in line.split()]
+    return ([int(n) for n, _, _ in samples], [float(v) for _, v, _ in samples],
+            [float(step) for _, _, step in samples])
+
+
+def measure(binary, args, seconds, plain=False, final=False):
     d = display.Display() if args == LIVE_ARGS else connect()
     try:
         with tempfile.TemporaryDirectory(prefix="bite-chrome-") as profile, \
-                application(chrome_command(profile)) as app:
+                application(chrome_command(profile, "both" if final else "single")) as app:
             w = until(lambda: find_browser(d, app.pid), "disposable Chrome window", 12)
             try:
                 def conflicts():
@@ -63,21 +69,30 @@ def measure(binary, args, seconds, plain=False):
                             if not readable or reader.stdout.readline() != "ready\n":
                                 raise RuntimeError("raw event observer failed")
                             start = delta()
+                            target = 720 if final else 360
+                            first = None
                             for remaining in range(seconds, 0, -1):
                                 if remaining % 5 == 0 or remaining == seconds:
                                     print(("" if plain else "🖱️ ") +
                                           f"Scroll down 3 ticks per mouse over the sample. {remaining}s left",
                                           flush=True)
                                 time.sleep(1)
+                                amount = delta() - start
+                                if amount and first is None:
+                                    first = time.monotonic()
+                                if first is not None and (amount >= target or time.monotonic() - first >= 12):
+                                    time.sleep(0.4)
+                                    break
                         finally:
                             reader.terminate()
                             reader.wait(timeout=2)
                         if reader.returncode:
                             raise RuntimeError("raw event observer exited")
-                        ticks = list(map(int, reader.stdout.readline().split()))
+                        ticks, motion, step = parse_motion(reader.stdout.readline())
                         distance = delta() - start
                 after = conflicts()
                 print(f"Busy vertical grabs on root and fixture {before} / {during} / {after}")
+                print(f"XI2 downward motion={motion} increment={step}")
                 print(f"Scroll sources={len(ticks)} downward ticks={ticks} Chrome delta={distance}")
                 if before != (2, 0) or during != (0, 0) or after != before:
                     raise RuntimeError("unexpected grab conflict or incomplete restoration")
@@ -93,24 +108,25 @@ def measure(binary, args, seconds, plain=False):
         d.close()
 
 
-def matches_baseline(ticks, distance):
+def matches_baseline(ticks, distance, final=False):
+    if not final and ticks == [3]:
+        return distance == 360
     return ticks == [3, 3] and distance == 720
 
 
-def desktop(binary, plain):
+def desktop(binary, plain, final=False):
     if list(instances().values()) != [LIVE_ARGS]:
         raise SystemExit("Expected one default imwheel on the active display")
     config = Path.home() / ".imwheelrc"
     saved = hashlib.sha256(config.read_bytes()).digest()
     try:
-        result = measure(binary, LIVE_ARGS, seconds=30, plain=plain)
+        result = measure(binary, LIVE_ARGS, seconds=35, plain=plain, final=final)
     finally:
         if list(instances().values()) != [LIVE_ARGS]:
             raise SystemExit("Check imwheel immediately. Restoration unconfirmed.")
         if hashlib.sha256(config.read_bytes()).digest() != saved:
             raise SystemExit("The imwheel configuration changed during measurement")
         print(("" if plain else "✅ ") + "imwheel running, configuration unchanged")
-    if result == ([3], 360):
-        raise SystemExit("One mouse verified. Second mouse pending.")
-    if not matches_baseline(*result):
+    if not matches_baseline(*result, final=final):
         raise SystemExit("Physical delivery unconfirmed. Keep the wheel gate open.")
+    print("Both mouse baselines passed." if final else "Day-0 baseline passed. Both mice required at acceptance.")

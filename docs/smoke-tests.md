@@ -16,15 +16,16 @@ is a rehearsal. It expects zero physical inputs in the virtual display.
 
 **Action** Run `scripts/probe inventory` to check for a clipboard manager.
 With the default imwheel process running on i3, run `scripts/probe desktop`.
-Focus the new sample and scroll down three detents with each mouse,
+Focus the new sample and scroll down three detents with one mouse,
 without modifiers. Avoid moving focus or scrolling elsewhere during the
-30-second sample. The guard restores imwheel when the test exits or its
+35-second readiness window. The first downward scroll starts a 12-second
+sample within that window, ending early when the target distance arrives. The guard restores imwheel when the test exits or its
 deadline expires.
 
 **Expected** Two busy vertical root grabs before and after, zero during.
-Three downward ticks per source and 720 total Chrome units would match
-the two-device baseline calibrated on Xvfb. One mouse is partial evidence
-and exits nonzero. A different delta needs investigation into smooth
+Day 0 requires three downward ticks and 360 Chrome units from one mouse.
+For final acceptance run `scripts/probe both` with both mice. Require three
+downward ticks each and 720 Chrome units in total. A different delta needs investigation into smooth
 scrolling and scale. Never promote a baseline to verified amplification.
 
 ## Optional tmux check
