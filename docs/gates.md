@@ -161,3 +161,23 @@ sides, zero split gaps and consistent whole increments. It rejects the
 earlier 450/390 run. This passes G2 for development. Prefer additive XI2
 motion with fractional carry and exclude XTest sources. Real amplification
 and both devices still need acceptance before cutover.
+
+## Product checks on Xvfb
+
+The release build passed 16 daemon tests. The timing fixture ran the
+Blood scroll decision and native emission through XFlush 200 times.
+The receiving window counted 1,200 presses and 1,200 releases. The p95
+was 348,592 ns. This excludes hardware arrival and application rendering.
+A separate synthetic-input test delivered ten pairs unchanged.
+
+Idle CPU measured 0.000% over three seconds using Linux schedstat.
+Idle RSS was 3,884 KiB. The daemon high-water mark reached 11,648 KiB
+during a 4 MiB put and read. This is a single isolated run, not a bound
+on concurrent transfers. Four outgoing incremental transfers can coexist.
+
+Tests covered both sides of 256 KiB, 4 MiB and rejection above the limit,
+invalid text, abandoned transfers, drag release, rapid PRIMARY changes,
+pause and resume, competing ownership, dry-run, restart after forced
+termination, tmux and shutdown with and without a manager. A timeout
+regression confirmed the last requestor subscription is removed.
+The physical acceptance items above remain open.

@@ -152,3 +152,28 @@ and sealed payload descriptors. The native file check failed before the
 service existed and passed eight tests after implementation. Strict C
 syntax checking and Blood lint passed. Runtime protocol and lifecycle
 verification follows with the CLI. No production startup changes.
+
+## Product and acceptance progress
+
+- [x] Waves 1–3 integrated. All seven file checks passed without DISPLAY.
+  Settings 8, config 55, scroll 29, selection 28, native 8, ABI 1 and CLI 17.
+- [x] Wave 4. CLI tests failed before dispatch existed. Integration reproduced
+  oversized factor conversion and conflicting wheel grabs before the fixes.
+  Reject out-of-range input before narrowing and refuse busy buttons at startup.
+  Four stalled readers reproduced a lingering X subscription. Release it
+  after the last transfer ends. The regression and drag-release checks pass.
+- [x] Wave 5 isolated checks and documentation. Fresh native tests passed
+  146/146. Blood check and lint, strict C syntax, ShellCheck and flake8 passed.
+  All five feasibility suites and 16 daemon tests passed on Xvfb. The benchmark
+  initially lacked its driver. The finished driver requires a same-user Xvfb
+  peer. See [measurements](../docs/gates.md#product-checks-on-xvfb).
+  The installed executable matched the build. Import produced factor=7.
+  The optional tmux hook loaded in a private server and retained selection.
+- [ ] Wave 5 physical acceptance. Only one mouse was available. Complete
+  the two-device baseline and measure actual accelerated delivery under
+  supervision before switching startup. Keep imwheel enabled until then.
+
+Review covered modifier guards, bounded payloads, managerless shutdown,
+dry-run and rollback. No desktop startup, terminal bindings or imwheel
+configuration changed. The build installs a command only. Follow
+[rollback](../docs/smoke-tests.md#future-cutover) for any future switch.

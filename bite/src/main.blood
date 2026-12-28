@@ -1,0 +1,123 @@
+namespace bite
+
+priv fn daemon(settings: bitecore.Settings, dry: bool, plain: bool) -> i32 needs { bitenative.Native, std.sys.Stdio } {
+    let result = bitenative.Native.open(if dry { 1 } else { 0 }, settings.limit)
+    defer bitenative.Native.close()
+    if result != 0 {
+        if result == 4 {
+            std.sys.Stdio.eprintln("Cannot bind private socket. Check bite status and runtime directory ownership.")
+        } else {
+            std.sys.Stdio.eprintln("Cannot start X11 bridge. Check DISPLAY, XInput 2.1, XFixes and XTest.")
+        }
+        return result
+    }
+    if !dry && settings.factor > 1 && bitenative.Native.wheel_available() == 0 {
+        std.sys.Stdio.eprintln("Wheel buttons already grabbed. Stop the other scroller or use --dry-run.")
+        return 5
+    }
+    let mark = if plain { "" } else { "🖱️ " }
+    let mode = if dry { "observing only" } else { "running" }
+    std.sys.Stdio.eprintln("${mark}bite $mode (factor ${settings.factor})")
+    let state = bitecore.idle_selection()
+    let paused = false
+    let carry: i32 = 0
+    let device: i32 = 0
+    while true {
+        let event = bitenative.Native.next(state.deadline)
+        if event == 0 { break }
+        if event == 1 {
+            let source = bitenative.Native.number(2)
+            if source != device { carry = 0; device = source }
+            let delta = bitenative.Native.number(0)
+            let step = bitenative.Native.number(1)
+            let blocked = bitenative.Native.number(3) != 0 || paused
+            let r = bitecore.scale_scroll(delta, step, carry, settings.factor, blocked)
+            carry = r.carry
+            if dry {
+                std.sys.Stdio.eprintln("wheel delta=$delta extra=${r.clicks} blocked=$blocked")
+            } else if r.clicks != 0 {
+                bitenative.Native.emit(r.clicks)
+            }
+        } else if event == 2 {
+            bitenative.Native.cancel()
+            if settings.copy && !paused {
+                let owner = bitenative.Native.owner()
+                bitecore.select_owner(mut state, owner, bitenative.Native.now(), settings.delay_ms)
+                if dry { std.sys.Stdio.eprintln("PRIMARY changed. Would evaluate after debounce.") }
+            }
+        } else if event == 4 {
+            let accepted = bitecore.accept_read(mut state, bitenative.Native.generation(),
+                bitenative.Native.owner(), bitenative.Native.number(0), settings.limit)
+            if accepted && !dry && !paused {
+                bitenative.Native.publish()
+            } else {
+                bitenative.Native.cancel()
+            }
+        } else if event != 8 {
+            if event == 5 { paused = true }
+            if event == 6 { paused = false }
+            carry = 0
+            bitecore.invalidate(mut state)
+            bitenative.Native.cancel()
+        }
+        if state.deadline != 0 && state.deadline <= bitenative.Native.now() {
+            let generation = bitecore.begin_read(mut state, bitenative.Native.now())
+            if generation != 0 && !dry { bitenative.Native.begin(generation) }
+        }
+    }
+    0
+}
+
+fn dispatch(opts: Options) -> i32 needs { bitenative.Native, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+    let error = if opts.plain { "" } else { "❌ " }
+    if opts.op == 10 {
+        std.sys.Stdio.write_out("bite run [--config FILE] [--dry-run]\nbite import-imwheel FILE\nbite put | status | pause | resume | stop\nUse --plain for ASCII messages.\n")?
+        return 0
+    }
+    if opts.op < 0 {
+        std.sys.Stdio.eprintln("${error}Invalid arguments. Try bite --help.")
+        return 2
+    }
+    if opts.op == 1 || opts.op == 9 {
+        let settings = bitecore.defaults()
+        if !opts.path.is_empty() {
+            let content = try { std.sys.Fs.read_text(opts.path)? } catch {
+                std.sys.IoError { .. } => { std.sys.Stdio.eprintln("${error}Cannot read configuration file."); return 2 },
+                std.Malformed { .. } => { std.sys.Stdio.eprintln("${error}Expected UTF-8 configuration."); return 2 },
+            }
+            if opts.op == 9 {
+                let factor = bitecore.import_imwheel(content) ?? 0
+                if factor == 0 {
+                    std.sys.Stdio.eprintln("${error}Unsupported regex or conflicting rules. Expected ^.* and matching Up/Button4 and Down/Button5 factors (1-32).")
+                    return 2
+                }
+                std.sys.Stdio.write_out("factor=$factor\n")?
+                return 0
+            }
+            settings = try { bitecore.parse_config(content)? } catch {
+                std.Malformed { .. } => {
+                    std.sys.Stdio.eprintln("${error}Invalid settings. Check factor, copy, delay_ms and limit for duplicates and bounds.")
+                    return 2
+                },
+            }
+        }
+        return daemon(settings, opts.dry, opts.plain)
+    }
+    let code = bitenative.Native.client(opts.op)
+    if code == 10 || code == 11 {
+        let label = if code == 10 { "running" } else { "paused" }
+        std.sys.Stdio.write_out("$label\n")?
+        return 0
+    }
+    if code == 3 { std.sys.Stdio.eprintln("${error}No responsive daemon. Start bite run on this display.") }
+    if code == 4 { std.sys.Stdio.eprintln("${error}Clipboard rejected. Use nonempty UTF-8 text within the configured limit (maximum 4 MiB).") }
+    code
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host, bitenative.Native } {
+        let args = std.os.args()
+        let code = dispatch(parse(args))?
+        if code != 0 { bitenative.Native.terminate(code) }
+    }
+}

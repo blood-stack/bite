@@ -1,0 +1,8 @@
+Package {
+    name: "bite"
+    entry: "bite.main"
+    deps: [
+        Dep { name: "bitecore" }
+        Dep { name: "bitenative", allow_ffi: true }
+    ]
+}

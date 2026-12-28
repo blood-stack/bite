@@ -13,7 +13,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "virtual.h"
+
 Display *display;
+int32_t bite_virtual(void) { return display && virtual_display(display); }
 Window window;
 int limit, fields[4];
 bool dry, paused;
@@ -116,6 +119,19 @@ int32_t bite_open(int32_t observe, int32_t maximum) {
     refresh_devices();
     XSync(display, False);
     return interrupted ? 3 : 0;
+}
+
+// Check unmodified root conflicts before enabling scaling. Never run in dry mode.
+int32_t bite_wheel_available(void) {
+    if (!display || dry) return 0;
+    Window root = DefaultRootWindow(display);
+    for (int button = 4; button <= 5; ++button) {
+        XGrabButton(display, button, 0, root, False, ButtonPressMask | ButtonReleaseMask,
+                    GrabModeAsync, GrabModeAsync, None, None);
+        XUngrabButton(display, button, 0, root);
+    }
+    XSync(display, False);
+    return interrupted ? 0 : 1;
 }
 
 static bool blocked(void) {

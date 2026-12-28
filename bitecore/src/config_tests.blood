@@ -262,3 +262,7 @@ test "too few rule fields rejected" {
 test "too many rule fields rejected" {
     assert import_rejected("\"^.*\"\nNone, Up, Button4, 7, 1\nNone, Down, Button5, 7\n")
 }
+
+test "reject narrowing overflow before conversion" {
+    assert config_rejected("factor=4294967297")
+}

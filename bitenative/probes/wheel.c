@@ -31,19 +31,7 @@ static int x_error(Display *d, XErrorEvent *event) {
     return 0;
 }
 
-static int virtual_display(Display *d) {
-    struct ucred peer;
-    socklen_t size = sizeof peer;
-    char path[64], name[32];
-    if (getsockopt(ConnectionNumber(d), SOL_SOCKET, SO_PEERCRED, &peer, &size))
-        return 0;
-    snprintf(path, sizeof path, "/proc/%d/comm", peer.pid);
-    FILE *f = fopen(path, "r");
-    if (!f) return 0;
-    int ok = fgets(name, sizeof name, f) && !strcmp(name, "Xvfb\n");
-    fclose(f);
-    return ok;
-}
+#include "../native/virtual.h"
 
 static void grab(Display *d, int button, int enable) {
     unsigned char bits[XIMaskLen(XI_ButtonRelease)] = {0};

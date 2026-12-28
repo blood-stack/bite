@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Build first. Install only the finished executable, never a service or startup entry.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+plain=0
+install_bin=1
+details=0
+for arg in "$@"; do
+    case "$arg" in
+        --plain) plain=1 ;;
+        --local) install_bin=0 ;;
+        --details) details=1 ;;
+        *) echo "Usage: scripts/build [--local] [--plain] [--details]" >&2; exit 2 ;;
+    esac
+done
+mkdir -p build
+log=$(mktemp build/compile.XXXXXXXX)
+trap 'rm -f "$log"' EXIT
+((plain)) || printf '🔧 '
+echo 'Building bite'
+if ! blood build bite.main --release -o build/bite >"$log" 2>&1; then
+    echo "Build failed. Check dependencies and retry with --details." >&2
+    if ((details)); then cat "$log" >&2; fi
+    exit 1
+fi
+if ((details)); then cat "$log" >&2; fi
+target="$PWD/build/bite"
+if ((install_bin)); then
+    mkdir -p "$HOME/.local/bin"
+    target="$HOME/.local/bin/bite"
+    tmp=$(mktemp "$HOME/.local/bin/.bite.XXXXXXXX")
+    install -m 755 build/bite "$tmp"
+    mv -fT "$tmp" "$target"
+fi
+"$target" --help >/dev/null
+((plain)) || printf '✅ '
+echo "$target"

@@ -1,0 +1,48 @@
+namespace bite
+
+struct Options {
+    op: i32
+    dry: bool
+    plain: bool
+    path: str
+}
+
+fn parse(args: [str]) -> Options {
+    let opts = Options { op: 10, dry: false, plain: false, path: "" }
+    let seen = false
+    let i: u64 = 0
+    while i < args.len() {
+        let arg = args[i]
+        i = i + 1
+        if arg == "--plain" { opts.plain = true; continue }
+        if !seen {
+            seen = true
+            opts.op = match arg {
+                "run" => 1,
+                "--dry-run" => 1,
+                "status" => 8,
+                "pause" => 5,
+                "resume" => 6,
+                "stop" => 0,
+                "put" => 7,
+                "import-imwheel" => 9,
+                "--help" => 10,
+                "help" => 10,
+                _ => -1,
+            }
+            opts.dry = arg == "--dry-run"
+        } else if opts.op == 1 && arg == "--dry-run" {
+            opts.dry = true
+        } else if opts.op == 1 && arg == "--config" && i < args.len() && opts.path.is_empty() {
+            opts.path = args[i].clone()
+            i = i + 1
+            if opts.path.is_empty() { opts.op = -1 }
+        } else if opts.op == 9 && opts.path.is_empty() {
+            opts.path = arg.clone()
+        } else {
+            opts.op = -1
+        }
+    }
+    if opts.op == 9 && opts.path.is_empty() { opts.op = -1 }
+    opts
+}

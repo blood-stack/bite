@@ -52,8 +52,13 @@ void bite_cancel(void) {
 }
 
 static void clear_output(struct Output *out) {
+    Window w = out->w;
     free(out->data);
     memset(out, 0, sizeof *out);
+    if (!w || w == window || w == incoming.requestor) return;
+    for (int i = 0; i < TRANSFERS; ++i)
+        if (outputs[i].w == w) return;
+    XSelectInput(display, w, NoEventMask);
 }
 
 static void release_clip(void) {

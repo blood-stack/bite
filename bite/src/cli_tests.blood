@@ -1,0 +1,19 @@
+namespace bite
+
+test "help default" { assert parse([]).op == 10 }
+test "foreground" { assert parse(["run"]).op == 1 }
+test "dry option" { assert parse(["run", "--dry-run"]).dry }
+test "standalone dry" { assert parse(["--dry-run"]).dry }
+test "config path" { assert parse(["run", "--config", "local"]).path == "local" }
+test "config required" { assert parse(["run", "--config"]).op == -1 }
+test "no stray flags" { assert parse(["run", "--no"]).op == -1 }
+test "unknown command" { assert parse(["bogus"]).op == -1 }
+test "status" { assert parse(["status"]).op == 8 }
+test "put" { assert parse(["put"]).op == 7 }
+test "stop" { assert parse(["stop"]).op == 0 }
+test "pause" { assert parse(["pause"]).op == 5 }
+test "resume" { assert parse(["resume"]).op == 6 }
+test "import" { assert parse(["import-imwheel", "source"]).op == 9 }
+test "import needs source" { assert parse(["import-imwheel"]).op == -1 }
+test "dry cannot put" { assert parse(["put", "--dry-run"]).op == -1 }
+test "plain status" { assert parse(["status", "--plain"]).plain }

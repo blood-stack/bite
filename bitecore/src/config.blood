@@ -43,11 +43,10 @@ pub fn parse_config(text: str) -> Settings fails { std.Malformed } {
             }
             seen_factor = true
             let parsed = parse_decimal(value)?
-            let factor = parsed.to_i32()
-            if !valid_factor(factor) {
+            if parsed < 1 || parsed > 32 {
                 fail std.Malformed { at: 0 }
             }
-            settings.factor = factor
+            settings.factor = parsed.to_i32()
         } else if key == "copy" {
             if seen_copy {
                 fail std.Malformed { at: 0 }

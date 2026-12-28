@@ -6,10 +6,10 @@ acceleration. Run from the checkout without sudo.
 
 ## Isolated run
 
-**Action** Run `scripts/check bitenative/src/abi_tests.blood 1` and
-`scripts/probe all --details`.
+**Action** Run `scripts/check bitenative/src/abi_tests.blood 1` then
+`scripts/probe all --details` and `scripts/probe daemon --details`.
 
-**Expected** One native ABI check and five Xvfb suites pass. The live suite
+**Expected** One native ABI check and five feasibility suites plus the daemon suite pass. The live suite
 is a rehearsal. It expects zero physical inputs in the virtual display.
 
 ## Physical baseline
@@ -39,15 +39,30 @@ diagnostic only. Never promote a baseline to verified amplification.
 
 ## Optional tmux check
 
-**Action** Inspect the disposable [binding](../bitenative/probes/release.conf)
-and run `scripts/probe apps --details`. Test both copy-mode and copy-mode-vi.
-Keep stop-selection, the edge cursor adjustments and status refresh.
-Only after a daemon exists, replace the fixture sink with
-`send-keys -X copy-pipe-no-clear 'bite put'` in a private test server.
-Load multi-command bindings with tmux source-file.
+**Action** Review [the optional hook](../examples/bite.tmux.conf).
+Run `scripts/probe apps --details` and `scripts/probe daemon --details`.
+The first checks mouse gestures in both mode tables with disposable
+sinks. The second loads both bindings on a private server and exercises
+the pipe against the built daemon. For opt-in use, ensure the server
+has bite on PATH and the same DISPLAY as the daemon, then source the
+example with tmux source-file. This replaces MouseDragEnd1Pane in both
+tables. Save the old bindings first and reload them to undo the change.
 
-**Expected** The selection stays highlighted after release. The probe checks
-the pipe output and OSC 52 destination independently. No live hook is installed.
+**Expected** The selection stays highlighted. The binding clears the
+status, stops selection, adjusts the cursor at the edges, pipes the
+selection and refreshes the status. No live hook is installed by the build.
+
+## Physical scaling still required
+
+The two-mouse baseline measures unmodified delivery only. In a supervised
+session with independent imwheel restoration, use a temporary config with
+`factor=7` and `copy=false` on a disposable Chrome page. Compare physical
+XI2 increments with the original motion plus six synthetic pairs per whole
+increment, separately for each mouse. Record fractional movement separately.
+Check both directions, bursts, locks, zoom, side buttons, dragging and an
+alternate-screen terminal. Stop immediately on recursive input, lost clicks
+or a shortcut change. Stop bite before restoring imwheel. Do not run the
+baseline probe and bite together.
 
 ## Future cutover
 

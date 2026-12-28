@@ -1,0 +1,19 @@
+namespace bite.measure
+
+// Test entry point only. Refuse to send any clicks to a desktop.
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host, bitenative.Native } {
+        let opened = bitenative.Native.open(0, 4194304)
+        defer bitenative.Native.close()
+        if opened != 0 || bitenative.Native.virtual_display() == 0 { return }
+        let i: i32 = 0
+        while i < 200 {
+            let started = std.perf.now_ns()
+            let r = bitecore.scale_scroll(120, 120, 0, 7, false)
+            bitenative.Native.emit(r.clicks)
+            let elapsed = std.perf.now_ns() - started
+            std.sys.Stdio.write_out("$elapsed\n")?
+            i = i + 1
+        }
+    }
+}
