@@ -1,0 +1,17 @@
+namespace bitecore
+
+@derive(Copy)
+pub struct Settings {
+    factor: i32
+    limit: i32
+    delay_ms: i64
+    copy: bool
+}
+
+pub fn defaults() -> Settings {
+    Settings { factor: 1, limit: 4194304, delay_ms: 80, copy: true }
+}
+
+pub fn valid_factor(value: i32) -> bool {
+    value >= 1 && value <= 32
+}

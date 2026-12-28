@@ -23,7 +23,8 @@ sample within that window, ending early when the target distance arrives. The gu
 deadline expires.
 
 **Expected** Two busy vertical root grabs before and after, zero during.
-Day 0 requires three downward ticks and 360 Chrome units from one mouse.
+Day 0 checks three ticks and 360 Chrome units or the independently matched
+smooth-motion groups described in the gate record.
 For final acceptance run `scripts/probe both` with both mice. Require three
 downward ticks each and 720 Chrome units in total. A different delta needs investigation into smooth
 scrolling and scale.

@@ -1,0 +1,10 @@
+namespace bitecore
+
+test "default wheel multiplier is neutral" { assert defaults().factor == 1 }
+test "default selection bound" { assert defaults().limit == 4194304 }
+test "selection copying enabled" { assert defaults().copy }
+test "default debounce" { assert defaults().delay_ms == 80 }
+test "smallest multiplier" { assert valid_factor(1) }
+test "largest multiplier" { assert valid_factor(32) }
+test "zero multiplier rejected" { assert !valid_factor(0) }
+test "oversized multiplier rejected" { assert !valid_factor(33) }

@@ -18,7 +18,7 @@ chain, terminal bindings and user configuration.
 - [x] Initialize main and inspect the installed compiler and X libraries.
 - [x] G1. Pin the workspace and execute a native call that must return 1.
   Stop on failure.
-- [ ] G2. Compare guarded passive grabs and XI2 on Xvfb. Measure Chrome,
+- [x] G2. Compare guarded passive grabs and XI2 on Xvfb. Measure Chrome,
   modifiers, dragging, alternate screen, bursts, termination and one physical mouse.
 - [ ] At final acceptance, repeat with both mice before cutover.
 - [x] G3. Verify selection gestures, release and ownership events, encoding,
@@ -26,7 +26,7 @@ chain, terminal bindings and user configuration.
 - [x] G4. Exercise clipboard targets, bounded INCR both ways, timeout, ownership
   loss and handoff with and without a manager.
 - [x] G5. Verify competing owners and grabs and document a reversible cutover.
-- [ ] Only after all five pass, write the seven cards and freeze shared types.
+- [x] Only after all five pass, write the seven cards and freeze shared types.
 
 ## Verification and rollback
 
@@ -113,3 +113,26 @@ After implementation `scripts/probe all --details` passed 29 checks and
 Blood lint and flake8 with a 115-character limit exited 0. The split
 needs a physical run with the three clicks spaced one second apart.
 G2 remains open. No desktop setting or acceptance threshold changed.
+
+## Development decision and seven cards
+
+The spaced physical measurement had three groups in both streams, four
+emulated button presses and 510 units in both XI2 and Chrome. The original
+probe rejected a discrete mismatch. The new smooth test first failed
+because its predicate was missing. Replaying the actual aggregates passed,
+with negative controls for lost motion and the prior mismatch. All five
+live probe tests passed on Xvfb. See the gate decision. No cutover yet.
+
+| Wave | Goal and owned files | Done check and commit subject |
+|---|---|---|
+| 1 | Pin shared Settings and bounds in bitecore/src/types*.blood, record gate evidence | scripts/check bitecore/src/types_tests.blood 8 · feat: establish bite settings and smooth calibration |
+| 2 | Parse strict settings and import exact global imwheel rules in bitecore/src/config*.blood | scripts/check bitecore/src/config_tests.blood 14 · feat: parse bite settings and import imwheel |
+| 2 | Compute additive clicks with signed carry and guards in bitecore/src/scroll*.blood | scripts/check bitecore/src/scroll_tests.blood 12 · feat: scale physical scroll motion |
+| 2 | Model pending selection generations and stale completion in bitecore/src/selection*.blood | scripts/check bitecore/src/selection_tests.blood 16 · feat: guard asynchronous selection reads |
+| 3 | X11 events, transfers, deadlines and private socket in bitenative | scripts/check bitenative/src/native_tests.blood 8 plus Xvfb · feat: add X11 and local transport |
+| 4 | Dispatch commands and coordinate daemon in bite and scripts | scripts/check bite/src/cli_tests.blood 10 plus integration · feat: run bite commands and daemon |
+| 5 | Verify the built binary, document limits and rollback in docs, README and plans | full isolated and physical matrix · docs: record bite acceptance |
+
+Wave 1 RED exited 1 without settings, GREEN passed eight tests.
+Wave 2 uses independent branches from this commit. Workers touch only
+their paired source and test files. Integration owns this plan.

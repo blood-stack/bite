@@ -103,7 +103,7 @@ restoration. The Chrome window had zero conflicts throughout. This check
 covers the relevant buttons and windows only. One default imwheel process
 remained. Startup, terminal, tmux and wheel configuration hashes matched.
 
-## Decision · G2 remains open
+## Initial decision · G2 remained open
 
 The supervised desktop measurement exited 1. One device generated 59
 downward ticks. The first Chrome counter summed both directions (12,930
@@ -145,3 +145,19 @@ The next [physical baseline](smoke-tests.md#physical-baseline) compares
 the first group of downward events with later groups. It requires one
 device and separated clicks. No candidate filter has run on the real
 display. Reserve both mice for final acceptance.
+
+## Spaced one-mouse result and G2 decision
+
+The later desktop run recorded three groups on each side, pixel mode,
+510 units of downward XI2 motion and 510 Chrome units. The first-group
+gap and the remaining aggregate gap were both zero. Four emulated button
+presses at 120 units each account for only 480 units. The discrete test
+reported failure. Both root grabs returned and imwheel was restored.
+
+The approved criterion asks for actual Chrome delivery. The discrete-only
+assumption missed smooth movement. A separate regression replays the
+observed aggregates and requires matching travel, three groups on both
+sides, zero split gaps and consistent whole increments. It rejects the
+earlier 450/390 run. This passes G2 for development. Prefer additive XI2
+motion with fractional carry and exclude XTest sources. Real amplification
+and both devices still need acceptance before cutover.

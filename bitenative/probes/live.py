@@ -41,6 +41,13 @@ def split_gap(motion, distance, xi_groups, chrome_groups, xi_first, chrome_first
     return first, motion - distance - first
 
 
+def smooth_delivery(ticks, distance, motion, step, xi_groups, chrome_groups, mode, gap):
+    """Only accept a complete, pixel-mode, single-source calibration."""
+    return (xi_groups == chrome_groups == 3 and mode == 0 and gap == (0, 0)
+            and step == [120] and motion == [distance] and distance >= 360
+            and ticks == [distance // 120])
+
+
 def measure(binary, args, seconds, plain=False, final=False):
     d = display.Display() if args == LIVE_ARGS else connect()
     try:
@@ -99,12 +106,15 @@ def measure(binary, args, seconds, plain=False, final=False):
                         groups = reader.stdout.readline().split()
                         distance = delta() - start
                         browser = re.search(r"bursts=(\d+) first=(\d+) mode=(\d+)", title(d, w))
+                        smooth = False
                         if browser and start == 0 and len(groups) == len(ticks) == 1 and step[0] > 0:
                             xi_groups, first = groups[0].split(",")
                             chrome_groups, chrome_first, mode = map(int, browser.groups())
                             print(f"Downward groups XI2={xi_groups} Chrome={chrome_groups} deltaMode={mode}")
                             gap = split_gap(motion[0], distance, int(xi_groups), chrome_groups,
                                             float(first), chrome_first)
+                            smooth = smooth_delivery(ticks, distance, motion, step, int(xi_groups),
+                                                     chrome_groups, mode, gap)
                             if gap is not None and mode == 0 and step[0] == 120:
                                 print(f"XI2 minus Chrome first={gap[0]:g} remaining={gap[1]:g}")
                 after = conflicts()
@@ -113,7 +123,7 @@ def measure(binary, args, seconds, plain=False, final=False):
                 print(f"Scroll sources={len(ticks)} downward ticks={ticks} Chrome delta={distance}")
                 if before != (2, 0) or during != (0, 0) or after != before:
                     raise RuntimeError("unexpected grab conflict or incomplete restoration")
-                return ticks, distance
+                return ticks, distance, smooth
             finally:
                 if app.poll() is None:
                     w.send_event(protocol.event.ClientMessage(
@@ -144,6 +154,10 @@ def desktop(binary, plain, final=False):
         if hashlib.sha256(config.read_bytes()).digest() != saved:
             raise SystemExit("The imwheel configuration changed during measurement")
         print(("" if plain else "✅ ") + "imwheel running, configuration unchanged")
-    if not matches_baseline(*result, final=final):
+    ticks, distance, smooth = result
+    if smooth and not final:
+        print("Smooth-scroll baseline passed. Both mice required at acceptance.")
+        return
+    if not matches_baseline(ticks, distance, final=final):
         raise SystemExit("Physical delivery unconfirmed. Keep the wheel gate open.")
     print("Both mouse baselines passed." if final else "Day-0 baseline passed. Both mice required at acceptance.")

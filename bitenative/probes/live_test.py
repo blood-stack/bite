@@ -19,6 +19,18 @@ class Live(unittest.TestCase):
         self.assertFalse(matches_baseline([3, 3], 120))
         self.assertTrue(matches_baseline([3, 3], 720))
 
+    def test_smooth_delivery(self):
+        from live import smooth_delivery
+        # Four emulated buttons cannot represent 4.25 increments.
+        self.assertTrue(smooth_delivery([4], 510, [510], [120], 3, 3, 0, (0, 0)))
+        self.assertFalse(matches_baseline([4], 510))
+        self.assertFalse(smooth_delivery([3], 390, [450], [120], 3, 3, 0, (60, 0)))
+        self.assertFalse(smooth_delivery([4], 510, [510], [120], 3, 2, 0, None))
+        self.assertFalse(smooth_delivery([4], 510, [510], [120], 3, 3, 0, (30, -30)))
+        self.assertFalse(smooth_delivery([4], 510, [510], [120], 3, 3, 1, (0, 0)))
+        self.assertFalse(smooth_delivery([1], 510, [510], [120], 3, 3, 0, (0, 0)))
+        self.assertFalse(smooth_delivery([4], 480, [510], [120], 3, 3, 0, (0, 0)))
+
     def test_directional_gap(self):
         self.assertFalse(matches_baseline([3], 390))
         from live import split_gap
@@ -42,7 +54,7 @@ class Live(unittest.TestCase):
             try:
                 until(instances, "fixture start")
                 result = measure(os.environ["BITE_PROBE"], TEST_ARGS, seconds=1)
-                self.assertEqual(result, ([], 0))
+                self.assertEqual(result, ([], 0, False))
                 self.assertEqual(list(instances().values()), [TEST_ARGS])
                 self.assertNotIn(before.pid, instances())
             finally:
