@@ -264,3 +264,43 @@ test "a rapid pair retains the first deadline and drains before momentum" {
     assert glide(mut w, 80) == 2
     assert glide(mut w, 96) == 1
 }
+
+test "high resolution quarters respond immediately with exact fractional carry" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    let i: i32 = 0
+    while i < 7 {
+        assert paced_step(mut w, cfg, 30, 120, 10) == 4
+        assert w.deadline == 0
+        i = i + 1
+    }
+    assert paced_step(mut w, cfg, 30, 120, 12) == 5
+    assert w.deadline == 52
+    assert glide(mut w, 52) == 2
+}
+
+test "two half turns do not double count a physical step" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    assert paced_step(mut w, cfg, -60, 120, 0) == -5
+    assert glide(mut w, 8) == -3
+    assert paced_step(mut w, cfg, -60, 120, 20) == -5
+    assert glide(mut w, 28) == -3
+    assert w.deadline == 0
+}
+
+test "fast turns keep base travel without a long backlog" {
+    let cfg = parse_config("factor=17.5\nmomentum=true")?
+    let w = idle_wheel()
+    let now: i64 = 0
+    let count: i32 = 0
+    while now < 240 {
+        if now < 120 && now % 12 == 0 {
+            count = count + paced_step(mut w, cfg, 120, 120, now)
+        }
+        count = count + glide(mut w, now)
+        now = now + 1
+    }
+    assert count == 165 + 21
+    assert w.deadline == 0
+}

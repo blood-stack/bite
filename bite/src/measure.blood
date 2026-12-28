@@ -10,13 +10,14 @@ pub fn main() fails { std.sys.IoError } {
         cfg.factor = 7
         let wheel = bitecore.idle_wheel()
         let args = std.os.args()
-        if args.len() == 1 && (args[0] == "glide" || args[0] == "paced") {
+        if args.len() == 1 && (args[0] == "glide" || args[0] == "paced" || args[0] == "quarter") {
             cfg.factor = 17
             cfg.half = true
             cfg.momentum = true
             let now = bitenative.Native.now()
-            let clicks = if args[0] == "paced" {
-                bitecore.paced_step(mut wheel, cfg, 120, 120, now)
+            let clicks = if args[0] != "glide" {
+                let delta: i32 = if args[0] == "quarter" { 30 } else { 120 }
+                bitecore.paced_step(mut wheel, cfg, delta, 120, now)
             } else {
                 bitecore.wheel_step(mut wheel, cfg, 240, 120, now)
             }

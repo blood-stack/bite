@@ -36,7 +36,8 @@ pub fn scale_scroll(delta: i32, step: i32, carry: i32, factor: i32, blocked: boo
 pub struct Wheel {
     pub deadline: i64
     priv carry: i32
-    priv half: i32
+    priv fraction: i64
+    priv interval: i64
     priv direction: i32
     priv last: i64
     priv speed: i32
@@ -44,11 +45,17 @@ pub struct Wheel {
 }
 
 pub fn idle_wheel() -> Wheel {
-    Wheel { deadline: 0, carry: 0, half: 0, direction: 0, last: -1, speed: 0, pending: 0 }
+    Wheel { deadline: 0, carry: 0, fraction: 0, interval: 16, direction: 0, last: -1, speed: 0, pending: 0 }
 }
 
 /// Count physical steps first. A spare half click survives between detents.
 pub fn wheel_step(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64) -> i32 {
+    advance(mut w, cfg, delta, step, now, false)
+}
+
+fn advance(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64, smooth: bool) -> i32 {
+    if step <= 0 || delta == 0 { return 0 }
+    let braking = w.pending > 0 && (delta < 0) != (w.direction < 0)
     let direction: i32 = if delta < 0 { -1 } else { 1 }
     if direction != w.direction {
         w = idle_wheel()
@@ -62,32 +69,44 @@ pub fn wheel_step(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64) 
     let r = scale_scroll(delta, step, w.carry, 2, false)
     w.carry = r.carry
     let steps = r.clicks * direction
-    if steps == 0 { return 0 }
-    let halves = if cfg.half { steps + w.half } else { 0 }
-    w.half = halves % 2
-    let extra = (cfg.factor - 1) * steps + halves / 2
-    if cfg.momentum && (cfg.factor > 1 || cfg.half) {
+    // Smooth reports can be a quarter of a detent. Scale travel before rounding,
+    // while counting only whole physical steps for momentum.
+    let units = if smooth { delta.to_i64() * direction.to_i64() } else { steps.to_i64() }
+    let divisor: i64 = if smooth { 2 * step.to_i64() } else { 2 }
+    let rate = (cfg.factor - 1) * 2 + if cfg.half { 1 } else { 0 }
+    let credit = w.fraction + units * rate.to_i64()
+    if braking && steps == 0 {
+        w.fraction = credit
+        return 0
+    }
+    w.fraction = credit % divisor
+    let extra = std.num.clamp(credit / divisor, 0, MAX_EXTRA.to_i64()).to_i32()
+    if steps > 0 && cfg.momentum && (cfg.factor > 1 || cfg.half) {
         let rapid = w.last >= 0 && now - w.last <= 90
         let gain = if rapid { w.speed + steps * 2 } else { (steps - 1) * 2 }
         w.speed = std.num.clamp(gain, 0, 6)
         w.deadline = if w.speed > 0 { now + 40 } else { 0 }
         w.last = now
     }
-    direction * std.num.clamp(extra, 0, MAX_EXTRA)
+    direction * extra
 }
 
 /// Keep the first group small because the original physical click also reaches Chrome.
 pub fn paced_step(mut w: Wheel, cfg: Settings, delta: i32, step: i32, now: i64) -> i32 {
     if w.pending != 0 && now - w.deadline > 40 { w = idle_wheel() }
     let next = w.deadline
-    let clicks = wheel_step(mut w, cfg, delta, step, now)
-    if clicks == 0 || !cfg.momentum || cfg.factor <= 7 { return clicks }
+    let smooth = cfg.momentum && cfg.factor > 7
+    let clicks = advance(mut w, cfg, delta, step, now, smooth)
+    if clicks == 0 || !smooth { return clicks }
     let count = clicks * w.direction
     let first = std.num.clamp(count, 0, 5)
     let queued = w.pending > 0
     w.pending = std.num.clamp(w.pending + count - first, 0, MAX_EXTRA)
     if w.pending > 0 {
-        w.deadline = if queued { next } else { now + 16 }
+        if !queued { w.interval = if count < 12 { 8 } else { 16 } }
+        if w.pending >= 24 { w.interval = 4 }
+        w.deadline = now + w.interval
+        if queued && next < w.deadline { w.deadline = next }
     }
     first * w.direction
 }
@@ -101,8 +120,9 @@ pub fn glide(mut w: Wheel, now: i64) -> i32 {
     if w.pending > 0 {
         let batch = std.num.clamp(w.pending, 1, 6)
         w.pending = w.pending - batch
-        w.deadline = now + 16
+        w.deadline = now + w.interval
         if w.pending == 0 {
+            w.deadline = now + 16
             if w.speed == 0 { w.deadline = 0 }
             else if now < w.last + 40 { w.deadline = w.last + 40 }
         }

@@ -18,3 +18,29 @@ in all five local-site and five plain-page trials. This is a verified
 workaround for the synthetic burst discrepancy. The browser's internal
 cause and the user's physical travel remain unverified. The live binary
 matched the rebuilt executable. Use bite-swap imwheel for rollback.
+
+## Physical follow-up
+
+The user still reported short travel. The original probe modeled whole
+steps only. A read-only desktop trace showed 90 of 163 unblocked reports
+with zero immediate boost. Most reports were 30 or 60 units out of 120.
+A separate local Chrome replay delivered 4560 pixels at 4, 8 and 16 ms
+spacing. Check proportional response and sustained queue loss, preserving
+the physical threshold for momentum and braking on reversal.
+
+The first full daemon run passed the new quarter-step check but timed out
+on the unrelated rapid PRIMARY ownership check. The fixture launches two
+xclip processes without waiting for the first to acquire PRIMARY. Verify
+the ordering before changing any clipboard behavior.
+
+A standalone xclip race reproduced reversed ownership once in 35 attempts.
+The lookup for xclip rapid PRIMARY ownership returned no applicable fix.
+Waiting for the first owner before launching the second passed six repeats
+and all 21 daemon checks. The production clipboard code is unchanged.
+
+The new scroll path multiplies fractional travel before rounding, keeps
+the remainder and drains backlogs at 4 ms intervals. A 30-unit input plus
+the compiled fixture produced four extra clicks and 510 pixels in five
+local and five plain-page trials. All 158 native tests passed, including
+a ten-detent roll. The restarted managed executable matches the build.
+Physical feel after activation is still unconfirmed.

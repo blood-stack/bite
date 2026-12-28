@@ -119,9 +119,12 @@ shortcuts and drags are excluded. Scaling checks for existing wheel grabs
 at startup. Never run two accelerators together.
 
 At 17.5×, successive detents add 16 and 17 clicks on top of the originals.
-With `momentum=true` and a factor of 8 or more, bite sends five extra
-clicks immediately and up to six every 16 ms. This helps Chrome travel
-the full distance. The queue holds at most 64 clicks and drops excess
+With `momentum=true` and a factor of 8 or more, bite scales partial
+wheel movement as it arrives. A quarter of a detent at 17.5×
+usually adds four clicks immediately. Fractional clicks carry forward.
+Bite sends up to five clicks immediately and batches the rest in groups
+of up to six, spaced 4–16 ms apart depending on the input and backlog.
+The queue holds at most 64 clicks and drops excess
 during sustained fast input. Two or more detents within 90 ms add a short
 glide after queued clicks finish.
 At least 40 ms after the last detent, the daemon adds up to six clicks, then one fewer every 16 ms

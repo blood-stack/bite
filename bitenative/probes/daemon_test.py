@@ -7,7 +7,7 @@ import tempfile
 import time
 import unittest
 
-from Xlib import X
+from Xlib import X, Xatom
 from Xlib.ext import xtest
 from support import connect, until
 from transfer import LIMIT, Peer, offer, read
@@ -105,7 +105,9 @@ class Daemon(unittest.TestCase):
         time.sleep(0.2)
         self.assertTrue(read()[0] == b"one")
         run("resume")
+        previous = self.d.get_selection_owner(Xatom.PRIMARY)
         self.primary(b"old")
+        until(lambda: self.d.get_selection_owner(Xatom.PRIMARY) not in (X.NONE, previous), "first owner")
         self.primary(b"latest")
         until(lambda: read()[0] == b"latest", "rapid owner change")
         with offer(b"external"):
@@ -209,6 +211,9 @@ class Daemon(unittest.TestCase):
                 events = [self.d.next_event() for _ in range(self.d.pending_events())]
                 bar.destroy()
                 self.assertEqual(sum(e.type == X.ButtonPress for e in events), 1)
+
+    def test_quarter_delivery(self):
+        self.check_delivery("quarter", 4, 4)
 
     def test_paced_delivery(self):
         self.check_delivery("paced", 5, 16)

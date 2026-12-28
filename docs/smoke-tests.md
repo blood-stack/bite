@@ -114,3 +114,8 @@ that display. Record both the wheel delta sum and settled scrollY.
 **Expected** The fixture adds 16 pairs in groups of 5, 6 and 5. At 120
 pixels per tick, expect 2040 pixels including the original. Moving to a
 different window after the first batch cancels the remaining clicks.
+
+For high-resolution input, repeat with one 30-pixel wheel event and
+`printf go | build/bite-measure quarter` in place of the full detent
+and paced fixture. Expect four immediate extra clicks and 510 pixels
+total. Check the next fraction responds without waiting for a whole notch.
