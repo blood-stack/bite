@@ -1,0 +1,13 @@
+/.worktrees/
+/.blood/
+/build/
+/pkg/
+/pkg.new/
+/vendor/
+**/blood_packages/
+**/vendored/
+__pycache__/
+*.o
+*.so
+/output/
+/.private/

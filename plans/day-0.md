@@ -1,0 +1,84 @@
+# bite Day 0
+
+Prove that a Blood process can operate safely on X11 before selecting a wheel
+mechanism or starting the daemon. Keep reproducible checks and sanitized
+outcomes here and in [the gate record](../docs/gates.md).
+
+## Scope and decisions
+
+Start from an empty directory with no Git history, upstream or protected
+files. Keep raw desktop traces, identifying details and selections out of Git.
+Use Blood 0.0.25. Limit native code and descriptors to bitenative. Use fresh
+virtual displays for automated input. Live tests require a disposable target
+and independent restoration of the existing 7× scroller. Preserve the startup
+chain, terminal bindings and user configuration.
+
+## Ordered work
+
+- [x] Initialize main and inspect the installed compiler and X libraries.
+- [x] G1. Pin the workspace and execute a native call that must return 1.
+  Stop on failure.
+- [ ] G2. Compare guarded passive grabs and XI2 on Xvfb. Measure Chrome,
+  modifiers, dragging, alternate screen, bursts, termination and both real mice.
+- [x] G3. Verify selection gestures, release and ownership events, encoding,
+  OSC 52 and tmux in each terminal.
+- [x] G4. Exercise clipboard targets, bounded INCR both ways, timeout, ownership
+  loss and handoff with and without a manager.
+- [x] G5. Verify competing owners and grabs and document a reversible cutover.
+- [ ] Only after all five pass, write the seven cards and freeze shared types.
+
+## Verification and rollback
+
+Record the failing assertion before each implementation, then run the native
+tests without DISPLAY and repeat the isolated probes. Follow the manual checks
+in [smoke tests](../docs/smoke-tests.md) before any desktop change. Simulated
+clicks cannot establish physical delivery. If any gate remains open, record
+the smallest next experiment and stop before feature work. Exiting a private
+server releases its grabs and selections. Do not install a replacement.
+
+## Progress and review
+
+Bootstrap found no Git repository. `git init --initial-branch=main` returned
+0. `blood --version` reported 0.0.25 (#e480e909), exit 0. The initial
+compiler pin required a manifest. See the [bootstrap incident](../docs/postmortem/2026-12-28-blood-bootstrap.md).
+
+The approved publication target is the public blood-stack/bite repository
+after privacy review. Supervised live tests may temporarily stop imwheel
+and replace selections. Preserve terminal selection on copy.
+
+`scripts/check bitenative/src/abi_tests.blood 1 --details` exited 1 with
+`0 != 1` on the C stub. With the version set to 1 the same test exited 0.
+Raising the minimum to 2 exited 1. `env -u DISPLAY blood check` and
+`env -u DISPLAY blood lint` exited 0 with no findings.
+
+## Day-0 delivery
+
+The milestone is `test: verify bite native ABI and X11 feasibility`.
+The gate record contains the commands, observed results and limitations.
+`scripts/probe all --details` exited 0 with 26 checks across five isolated
+suites. G3 used installed applications in Xvfb, with disposable terminal
+configurations. G4 used a fixture manager. G5 measured real root grabs.
+See [probe recovery](../docs/postmortem/2026-12-28-probe-startup.md).
+The first desktop sample with input was directionally ambiguous and the
+repeat saw none. G2 remains open. Next run the supervised baseline when
+physical input is available. No configuration changes are needed to roll back.
+
+## Deferred acceptance criteria
+
+After all five gates pass, keep seven cards across five waves. Freeze
+shared types in the scaffold (8 tests), then isolate config/import (14),
+scroll arithmetic (12) and selection transitions (16) in parallel worktrees.
+Follow with native integration (8), CLI and daemon (10), then the full live
+matrix. Require fresh RED and GREEN via `scripts/check FILE MIN` for at
+least 68 feature tests. Day-0 checks do not count toward that threshold.
+
+Keep deterministic matching, arithmetic and generation guards in bitecore.
+Invalidate pending reads on selection, owner change, drag or pause. Keep
+bounded transfers and signal-safe notification in bitenative. The daemon
+drains queued events before waiting for descriptor activity or deadlines.
+Use a user-private channel for put, fail clearly without a daemon and
+retain ownership after helper exit. Dry-run must avoid grabs, writes and
+injection. Verify duplicate selections, pause/resume, restart and forced
+termination. Require zero recursion, stuck grabs or broken shortcuts,
+decision-to-emission p95 below 1 ms, idle CPU below 0.1%, idle RSS below
+10 MiB and a separate peak-transfer measurement before cutover.

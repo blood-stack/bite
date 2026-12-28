@@ -1,0 +1,5 @@
+namespace bitenative
+
+extern service Bridge {
+    fn version() -> i32 = "bite_abi_version"
+}

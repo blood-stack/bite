@@ -1,0 +1,119 @@
+# Day-0 evidence
+
+Use these measurements to decide whether a desktop implementation is safe.
+Run the isolated fixtures before any supervised desktop experiment. Keep
+identifying window data and payloads off disk outside the disposable fixture.
+
+## G1 · Native ABI
+
+Passed. The installed `blood guide ffi` described the exact symbol grant and
+Linux link settings used in `bitenative/package.blood`. The compiler selected
+by `workspace.blood` is 0.0.25 (#e480e909). The native test crossed the C
+boundary with DISPLAY unset. Returning zero produced a failing assertion
+(exit 1), returning one passed (exit 0). A minimum of two rejected the
+single-test file (exit 1). See [the plan](../plans/day-0.md) for commands.
+
+## G2 · Wheel routing
+
+The installed X11, XFixes, XI and XTest pkg-config versions were 1.8.7,
+6.0.0, 1.8.1 and 1.2.3 respectively (exit 0). The two experimental grab
+paths use the same temporary ungrab, XTest injection and regrab sequence
+on an isolated server. Server exclusion bounds the replay window between
+clients. This is an experiment. Real hardware can arrive during that gap.
+
+| Measurement | Control | Core grab | XI2 button grab |
+| --- | ---: | ---: | ---: |
+| One upward tick, X client | 1 | 7 | 7 |
+| Burst of 30 downward ticks | — | 210 | 210 |
+| One downward tick, Chrome vertical delta | 120 | 840 | 840 |
+| Chrome wheel events for that tick | 1 | 2 | 2 |
+
+`scripts/probe wheel --details` exited 0. The unfiltered control passed
+and both candidate checks initially failed against a missing filter.
+Each candidate passed two start, forced kill and recovery cycles. Caps
+Lock and Num Lock combinations delivered seven. Ctrl, Shift, Alt, a
+button-one drag, horizontal scroll and side buttons passed through unchanged.
+The test counted presses and releases. The first unfiltered tick after
+each forced termination arrived exactly once.
+
+Google Chrome 159 on Xvfb combined deltas. Event count alone would
+underestimate the distance. Ctrl+wheel changed the actual page scale and
+the reverse gesture restored it. Neither result proves delivery of XI2
+smooth scrolling from physical hardware. Do not select a mechanism yet.
+
+## G3 · Selection matrix
+
+`scripts/probe apps --details` exited 0 with eight checks. These are real
+applications running on an isolated X server. Each drag, double click and
+triple click produced one, two and three raw button releases respectively.
+All selected the intended UTF-8 fixture. The numbers below are XFixes
+PRIMARY ownership notifications in one run. They can vary within a drag.
+
+| Client | Drag | Double | Triple | OSC 52 destination |
+| --- | ---: | ---: | ---: | --- |
+| Chrome 159 | 8 | 1 | 2 | Not a terminal |
+| kitty 0.49.2 | 2 | 2 | 4 | CLIPBOARD |
+| xterm with window operations enabled | 1 | 1 | 2 | CLIPBOARD with explicit c |
+| tmux 3.4 inside kitty | 0 | 0 | 0 | CLIPBOARD |
+| tmux 3.4 inside xterm | 0 | 0 | 0 | PRIMARY by default, CLIPBOARD with selectToClipboard |
+
+In each tmux client the two release tables retained the selection and piped
+the expected UTF-8 bytes. Word and line gestures populated the tmux buffer.
+A terminal window alone cannot tell a future daemon what tmux selected.
+The optional release hook in [smoke tests](smoke-tests.md) must be tested
+again with a real daemon. Both grab paths also delivered seven mouse reports
+to an xterm alternate screen for one downward tick.
+
+## G4 · Clipboard protocol
+
+`scripts/probe clipboard --details` exited 0 with nine checks. The
+disposable X clients exchanged INCR in both directions with xclip 0.13.
+The 4 MiB inbound transfer used an empty 32-bit size hint. The receiver
+checked each chunk against the total limit. Outbound checks used 64 KiB
+chunks, a zero-length terminator and a separate reader.
+
+- Confirmed 256 KiB minus one, exact and plus one. Confirmed 4 MiB minus
+  one and exact. Rejected an outgoing 4 MiB plus one before ownership.
+- Verified TARGETS, TIMESTAMP, UTF8_STRING, TEXT, STRING, text/plain and
+  text/plain;charset=utf-8. An unsupported image target was rejected.
+- Verified three concurrent readers, five ownership changes, loss during
+  INCR, stalled peers in each direction and a successful subsequent read.
+- With a fixture manager, SAVE_TARGETS retained the text after owner exit.
+  Without a manager it disappeared. The desktop inventory reported no
+  CLIPBOARD_MANAGER. The future put command must leave ownership with the
+  daemon. The manager fixture exercises the protocol, not a third-party
+  desktop manager.
+
+## G5 · Conflicts and restoration
+
+The i3 startup entry invokes the user startup script, which starts imwheel.
+The active global `^.*` rule maps unmodified Up and Down to buttons 4 and 5
+seven times each. Preserve the exact pair. Reject conflicting directions and
+unsupported expressions in any future importer.
+
+`scripts/probe inventory` exited 0. Four XInput slave pointers exposed both
+axes, including the two mouse candidates. PRIMARY and CLIPBOARD had owners
+on the final inventory. No clipboard manager owned CLIPBOARD_MANAGER.
+The inventory never requests their contents.
+
+`scripts/probe supervisor --details` passed twice, including forced caller
+death, deadline expiry and mismatched arguments. `scripts/probe desktop`
+found two busy unmodified root grabs, zero while paused and two after
+restoration. The Chrome window had zero conflicts throughout. This check
+covers the relevant buttons and windows only. One default imwheel process
+remained. Startup, terminal, tmux and wheel configuration hashes matched.
+
+## Decision · G2 remains open
+
+The supervised desktop measurement exited 1. One device generated 59
+downward ticks. The first Chrome counter summed both directions (12,930
+units), so that sample cannot establish a ratio. A regression test showed
+that a down/up pair contaminated the downward counter (240 instead of 120).
+The corrected counter passed the regression. The repeat window captured
+zero ticks and exited 1. Only one mouse was available.
+
+Repeat the [physical baseline](smoke-tests.md#physical-baseline) with
+deliberate downward detents, then repeat with both mice. Compare real
+delivery and scroll valuators against the isolated results before choosing
+a mechanism. No candidate filter ran on the real display. No cutover,
+feature cards or daemon work is authorized by these measurements.

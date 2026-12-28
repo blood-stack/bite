@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Loading</title>
+<style>
+  body { font: 24px monospace; margin: 0; }
+  p { position: fixed; left: 60px; top: 200px; margin: 0; white-space: pre; }
+  output { display: block; margin: 48px; font: 18px sans-serif; }
+</style>
+<output></output>
+<p>alpha café beta gamma</p>
+<script>
+  let count = 0, delta = 0, up = 0;
+  function report() {
+    const zoom = Math.round(devicePixelRatio * 100);
+    document.title = ['BiteFixture', count, Math.round(delta), zoom,
+                      outerHeight - innerHeight].join(' ');
+    document.querySelector('output').textContent = 'Wheel events ' + count +
+      ' · Downward distance ' + Math.round(delta) + ' · Upward distance ' + Math.round(up) + ' · Zoom ' + zoom + '%';
+  }
+  addEventListener('wheel', e => {
+    count++;
+    delta += Math.max(0, e.deltaY);
+    up += Math.max(0, -e.deltaY);
+    report();
+  }, {passive: false});
+  addEventListener('resize', report);
+  report();
+</script>

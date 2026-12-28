@@ -1,0 +1,32 @@
+"""Run the live measurement path in isolation before the physical test."""
+import os
+import subprocess
+import unittest
+
+from guard import TEST_ARGS, instances, stop
+from support import connect, until
+from live import measure, matches_baseline
+
+
+class Live(unittest.TestCase):
+    def test_physical_baseline(self):
+        self.assertFalse(matches_baseline([], 0))
+        self.assertFalse(matches_baseline([1, 5], 720))
+        self.assertFalse(matches_baseline([3, 3], 120))
+        self.assertTrue(matches_baseline([3, 3], 720))
+
+    def test_one_supervised_window(self):
+        d = connect()
+        self.addCleanup(d.close)
+        self.assertFalse(instances())
+        with subprocess.Popen(TEST_ARGS, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL) as before:
+            try:
+                until(instances, "fixture start")
+                result = measure(os.environ["BITE_PROBE"], TEST_ARGS, seconds=1)
+                self.assertEqual(result, ([], 0))
+                self.assertEqual(list(instances().values()), [TEST_ARGS])
+                self.assertNotIn(before.pid, instances())
+            finally:
+                for pid in instances():
+                    stop(pid, TEST_ARGS)

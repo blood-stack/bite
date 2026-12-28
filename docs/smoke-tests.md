@@ -1,0 +1,51 @@
+# Desktop checks and rollback
+
+Start with a disposable X server. Only run the desktop measurement when
+ready to focus a temporary Chrome window and briefly pause scrolling
+acceleration. Run from the checkout without sudo.
+
+## Isolated run
+
+**Action** Run `scripts/check bitenative/src/abi_tests.blood 1` and
+`scripts/probe all --details`.
+
+**Expected** One native ABI check and five Xvfb suites pass. The live suite
+is a rehearsal. It expects zero physical inputs in the virtual display.
+
+## Physical baseline
+
+**Action** Run `scripts/probe inventory` to check for a clipboard manager.
+With the default imwheel process running on i3, run `scripts/probe desktop`.
+Focus the new sample and scroll down three detents with each mouse,
+without modifiers. Avoid moving focus or scrolling elsewhere during the
+30-second sample. The guard restores imwheel when the test exits or its
+deadline expires.
+
+**Expected** Two busy vertical root grabs before and after, zero during.
+Three downward ticks per source and 720 total Chrome units would match
+the two-device baseline calibrated on Xvfb. One mouse is partial evidence
+and exits nonzero. A different delta needs investigation into smooth
+scrolling and scale. Never promote a baseline to verified amplification.
+
+## Optional tmux check
+
+**Action** Inspect the disposable [binding](../bitenative/probes/release.conf)
+and run `scripts/probe apps --details`. Test both copy-mode and copy-mode-vi.
+Keep stop-selection, the edge cursor adjustments and status refresh.
+Only after a daemon exists, replace the fixture sink with
+`send-keys -X copy-pipe-no-clear 'bite put'` in a private test server.
+Load multi-command bindings with tmux source-file.
+
+**Expected** The selection stays highlighted after release. The probe checks
+the pipe output and OSC 52 destination independently. No live hook is installed.
+
+## Future cutover
+
+**Action** Leave the i3 startup script and .imwheelrc intact until all gates,
+physical measurements and acceptance tests pass. Then back them up, stop
+only the verified scroller, check for free grabs and test the replacement
+in the foreground before changing the single startup entry.
+
+**Expected** One active scroller. On any discrepancy exit the replacement,
+restore the original script and 7× configuration, then start imwheel once
+if absent. Verify both grabs and normal scrolling before resuming work.

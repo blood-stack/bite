@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Require fresh passing native Blood tests, including a minimum case count."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file", type=Path)
+    parser.add_argument("minimum", type=int)
+    parser.add_argument("--plain", action="store_true")
+    parser.add_argument("--details", action="store_true")
+    args = parser.parse_args()
+    if args.minimum < 1 or not args.file.is_file() or args.file.suffix != ".blood":
+        parser.error("provide a Blood test file and a positive minimum")
+    env = dict(os.environ, BLOOD_NO_VERDICT_CACHE="1")
+    env.pop("DISPLAY", None)
+    result = subprocess.run(
+        ["blood", "test", "--engine", "native", "--json", str(args.file.resolve())],
+        env=env, capture_output=True, text=True,
+    )
+    if args.details:
+        sys.stderr.write(result.stderr)
+    try:
+        data = json.loads(result.stdout)
+        passed = data["passed"]
+        success = (
+            result.returncode == 0 and data["ok"] and not data["cached"]
+            and data["picked"] == data["executed"] == passed >= args.minimum
+            and not any(data[key] for key in ("failed", "skipped", "refused", "omitted"))
+        )
+    except (ValueError, KeyError, TypeError):
+        if args.details:
+            sys.stderr.write(result.stdout)
+        print("No test verdict. Check the build with --details.", file=sys.stderr)
+        return 1
+    if not success:
+        if args.details:
+            for test in data["choices"]:
+                print(test["observation"]["detail"], file=sys.stderr)
+        mark = "FAIL" if args.plain else "❌"
+        print(f"{mark} {passed} passed, {args.minimum} required. See --details.", file=sys.stderr)
+        return 1
+    mark = "PASS" if args.plain else "✅"
+    print(f"{mark} {args.file.name} passed {passed} native tests without DISPLAY")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

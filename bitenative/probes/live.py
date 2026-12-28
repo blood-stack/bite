@@ -1,0 +1,116 @@
+"""Supervised desktop measurement. No input injection or selection reads."""
+import hashlib
+from pathlib import Path
+import re
+import select
+import subprocess
+import tempfile
+import time
+
+from Xlib import X, display, error, protocol
+
+from guard import LIVE_ARGS, instances, suspend
+from support import application, chrome_command, connect, title, until
+
+
+def find_browser(d, pid):
+    root = d.screen().root
+    clients = root.get_full_property(d.intern_atom("_NET_CLIENT_LIST"), 0)
+    windows = (d.create_resource_object("window", wid) for wid in clients.value) if clients else (
+        root.query_tree().children)
+    for w in windows:
+        try:
+            owner = w.get_full_property(d.intern_atom("_NET_WM_PID"), 0)
+            if owner and owner.value[0] == pid and title(d, w).startswith("BiteFixture "):
+                return w
+        except error.BadWindow:
+            continue
+    return None
+
+
+def measure(binary, args, seconds, plain=False):
+    d = display.Display() if args == LIVE_ARGS else connect()
+    try:
+        with tempfile.TemporaryDirectory(prefix="bite-chrome-") as profile, \
+                application(chrome_command(profile)) as app:
+            w = until(lambda: find_browser(d, app.pid), "disposable Chrome window", 12)
+            try:
+                def conflicts():
+                    return tuple(int(subprocess.check_output(
+                        [binary, "conflicts", str(win.id)], timeout=2))
+                        for win in (d.screen().root, w))
+
+                def delta():
+                    match = re.match(r"BiteFixture \d+ (\d+) ", title(d, w))
+                    if not match:
+                        raise RuntimeError("fixture closed or navigated")
+                    return int(match[1])
+
+                if args != LIVE_ARGS:
+                    w.set_input_focus(X.RevertToParent, X.CurrentTime)
+                    d.sync()
+                elif d.get_input_focus().focus != w:
+                    subprocess.run(["i3-msg", "-q", f"[id={w.id}] focus"], timeout=2, check=True)
+                until(lambda: d.get_input_focus().focus == w, "focus the Chrome fixture", 8)
+                time.sleep(0.3)
+                before = conflicts()
+                with suspend(args, seconds + 8):
+                    during = conflicts()
+                    with subprocess.Popen([binary, "physical", str(w.id)], text=True,
+                                          stdout=subprocess.PIPE) as reader:
+                        try:
+                            readable = select.select([reader.stdout], [], [], 2)[0]
+                            if not readable or reader.stdout.readline() != "ready\n":
+                                raise RuntimeError("raw event observer failed")
+                            start = delta()
+                            for remaining in range(seconds, 0, -1):
+                                if remaining % 5 == 0 or remaining == seconds:
+                                    print(("" if plain else "🖱️ ") +
+                                          f"Scroll down 3 ticks per mouse over the sample. {remaining}s left",
+                                          flush=True)
+                                time.sleep(1)
+                        finally:
+                            reader.terminate()
+                            reader.wait(timeout=2)
+                        if reader.returncode:
+                            raise RuntimeError("raw event observer exited")
+                        ticks = list(map(int, reader.stdout.readline().split()))
+                        distance = delta() - start
+                after = conflicts()
+                print(f"Busy vertical grabs on root and fixture {before} / {during} / {after}")
+                print(f"Scroll sources={len(ticks)} downward ticks={ticks} Chrome delta={distance}")
+                if before != (2, 0) or during != (0, 0) or after != before:
+                    raise RuntimeError("unexpected grab conflict or incomplete restoration")
+                return ticks, distance
+            finally:
+                if app.poll() is None:
+                    w.send_event(protocol.event.ClientMessage(
+                        window=w, client_type=d.intern_atom("WM_PROTOCOLS"),
+                        data=(32, [d.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
+                    d.flush()
+                    app.wait(timeout=5)
+    finally:
+        d.close()
+
+
+def matches_baseline(ticks, distance):
+    return ticks == [3, 3] and distance == 720
+
+
+def desktop(binary, plain):
+    if list(instances().values()) != [LIVE_ARGS]:
+        raise SystemExit("Expected one default imwheel on the active display")
+    config = Path.home() / ".imwheelrc"
+    saved = hashlib.sha256(config.read_bytes()).digest()
+    try:
+        result = measure(binary, LIVE_ARGS, seconds=30, plain=plain)
+    finally:
+        if list(instances().values()) != [LIVE_ARGS]:
+            raise SystemExit("Check imwheel immediately. Restoration unconfirmed.")
+        if hashlib.sha256(config.read_bytes()).digest() != saved:
+            raise SystemExit("The imwheel configuration changed during measurement")
+        print(("" if plain else "✅ ") + "imwheel running, configuration unchanged")
+    if result == ([3], 360):
+        raise SystemExit("One mouse verified. Second mouse pending.")
+    if not matches_baseline(*result):
+        raise SystemExit("Physical delivery unconfirmed. Keep the wheel gate open.")

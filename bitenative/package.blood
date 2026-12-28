@@ -1,0 +1,11 @@
+Package {
+    name: "bitenative"
+    caps: []
+    ffi: Ffi {
+        symbols: ["bite_abi_version"]
+        linux: Link {
+            c_sources: ["native/abi.c"]
+            libs: ["X11", "Xfixes", "Xi", "Xtst"]
+        }
+    }
+}

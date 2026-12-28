@@ -1,0 +1,73 @@
+#!/usr/bin/env -S python3 -s
+"""Exercise Day-0 probes. Inventory reads the desktop. The desktop suite pauses imwheel with a watchdog."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PROBES = ROOT / "bitenative/probes"
+
+
+def run(args, command, env=None, timeout=90):
+    with subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, start_new_session=True) as proc:
+        for elapsed in range(5, timeout + 1, 5):
+            try:
+                output, _ = proc.communicate(timeout=5)
+                break
+            except subprocess.TimeoutExpired:
+                print(("" if args.plain else "⏳ ") + f"Running {args.suite} ({elapsed}s)",
+                      file=sys.stderr, flush=True)
+        else:
+            import signal
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            sys.exit("Probe timed out")
+        if args.details or args.suite == "inventory" and not proc.returncode:
+            print(output, end="")
+        if proc.returncode:
+            sys.exit(("FAIL " if args.plain else "❌ ") + f"{args.suite} failed. See --details.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    choices = ["inventory", "wheel", "apps", "clipboard", "supervisor", "live", "desktop", "all"]
+    parser.add_argument("suite", choices=choices, default="all", nargs="?")
+    parser.add_argument("--plain", action="store_true")
+    parser.add_argument("--details", action="store_true")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="bite-probe-") as tmp:
+        binary = str(Path(tmp) / "wheel")
+        run(args, ["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                   str(PROBES / "wheel.c"), "-o", binary, "-lX11", "-lXi", "-lXtst", "-lXfixes"])
+        if args.suite == "inventory":
+            run(args, [binary, "inventory"])
+            return
+        if args.suite == "desktop":
+            sys.path.insert(0, str(PROBES))
+            from live import desktop
+            try:
+                return desktop(binary, args.plain)
+            except Exception as exc:
+                if args.details:
+                    raise
+                sys.exit(f"Desktop probe stopped ({type(exc).__name__}). See --details.")
+        env = dict(os.environ, BITE_PROBE=binary, HOME=tmp, XDG_CONFIG_HOME=tmp,
+                   XDG_DATA_HOME=tmp, XDG_CACHE_HOME=tmp, TMUX_TMPDIR=tmp)
+        for k in ["WAYLAND_DISPLAY", "TMUX", "DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS"]:
+            env.pop(k, None)
+        suites = ["wheel", "apps", "clipboard", "supervisor", "live"] if args.suite == "all" else [args.suite]
+        for suite in suites:
+            if not (PROBES / f"{suite}_test.py").exists():
+                sys.exit(f"Missing {suite} probe")
+            run(args, ["xvfb-run", "-a", "-s", "-screen 0 1100x780x24 -noreset -nolisten tcp",
+                       sys.executable, "-W", "ignore::ResourceWarning", "-m", "unittest",
+                       "discover", "-v", "-s", str(PROBES), "-p", f"{suite}_test.py"], env)
+            print(("PASS" if args.plain else "✅") + f" {suite} on Xvfb", flush=True)
+
+
+if __name__ == "__main__":
+    main()

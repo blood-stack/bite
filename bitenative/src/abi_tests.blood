@@ -1,0 +1,7 @@
+namespace bitenative
+
+test "native bridge reports ABI version 1" {
+    provide { Bridge } {
+        assert Bridge.version() == 1
+    }
+}
