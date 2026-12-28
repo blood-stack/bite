@@ -1,0 +1,157 @@
+namespace bitecore
+
+fn ignored_line(line: str) -> bool {
+    line.is_empty() || line.starts_with("#")
+}
+
+fn parse_decimal(raw: str) -> i64 fails { std.Malformed } {
+    if raw.is_empty() {
+        fail std.Malformed { at: 0 }
+    }
+    for c in raw.chars() {
+        if c < 48 || c > 57 {
+            fail std.Malformed { at: 0 }
+        }
+    }
+    let value = std.num.parse_i64(raw) ?? -1
+    if value < 0 {
+        fail std.Malformed { at: 0 }
+    }
+    value
+}
+
+pub fn parse_config(text: str) -> Settings fails { std.Malformed } {
+    let settings = defaults()
+    let seen_factor = false
+    let seen_copy = false
+    let seen_delay = false
+    let seen_limit = false
+    for raw in text.lines() {
+        let line = raw.trim()
+        if ignored_line(line) {
+            continue
+        }
+        let parts = line.split("=")
+        if parts.len() != 2 {
+            fail std.Malformed { at: 0 }
+        }
+        let key = parts[0].trim()
+        let value = parts[1].trim()
+        if key == "factor" {
+            if seen_factor {
+                fail std.Malformed { at: 0 }
+            }
+            seen_factor = true
+            let parsed = parse_decimal(value)?
+            let factor = parsed.to_i32()
+            if !valid_factor(factor) {
+                fail std.Malformed { at: 0 }
+            }
+            settings.factor = factor
+        } else if key == "copy" {
+            if seen_copy {
+                fail std.Malformed { at: 0 }
+            }
+            seen_copy = true
+            if value == "true" {
+                settings.copy = true
+            } else if value == "false" {
+                settings.copy = false
+            } else {
+                fail std.Malformed { at: 0 }
+            }
+        } else if key == "delay_ms" {
+            if seen_delay {
+                fail std.Malformed { at: 0 }
+            }
+            seen_delay = true
+            let parsed = parse_decimal(value)?
+            if parsed > 2000 {
+                fail std.Malformed { at: 0 }
+            }
+            settings.delay_ms = parsed
+        } else if key == "limit" {
+            if seen_limit {
+                fail std.Malformed { at: 0 }
+            }
+            seen_limit = true
+            let parsed = parse_decimal(value)?
+            if parsed < 1 || parsed > 4194304 {
+                fail std.Malformed { at: 0 }
+            }
+            settings.limit = parsed.to_i32()
+        } else {
+            fail std.Malformed { at: 0 }
+        }
+    }
+    settings
+}
+
+pub fn import_imwheel(text: str) -> i32 fails { std.Malformed } {
+    let seen_pattern = false
+    let seen_up = false
+    let seen_down = false
+    let factor: i32 = 0
+    for raw in text.lines() {
+        let line = raw.trim()
+        if ignored_line(line) {
+            continue
+        }
+        if line.starts_with("\"") {
+            if seen_pattern {
+                fail std.Malformed { at: 0 }
+            }
+            if line != "\"^.*\"" {
+                fail std.Malformed { at: 0 }
+            }
+            seen_pattern = true
+            continue
+        }
+        if !seen_pattern {
+            fail std.Malformed { at: 0 }
+        }
+        let parts = line.split(",")
+        if parts.len() != 4 {
+            fail std.Malformed { at: 0 }
+        }
+        let owner = parts[0].trim()
+        let direction = parts[1].trim()
+        let button = parts[2].trim()
+        let amount = parts[3].trim()
+        if owner != "None" {
+            fail std.Malformed { at: 0 }
+        }
+        let parsed = parse_decimal(amount)?
+        if parsed < 1 || parsed > 32 {
+            fail std.Malformed { at: 0 }
+        }
+        let value = parsed.to_i32()
+        if direction == "Up" {
+            if seen_up || seen_down {
+                fail std.Malformed { at: 0 }
+            }
+            if button != "Button4" {
+                fail std.Malformed { at: 0 }
+            }
+            factor = value
+            seen_up = true
+        } else if direction == "Down" {
+            if seen_down || !seen_up {
+                fail std.Malformed { at: 0 }
+            }
+            if button != "Button5" {
+                fail std.Malformed { at: 0 }
+            }
+            if value != factor {
+                fail std.Malformed { at: 0 }
+            }
+            seen_down = true
+        } else {
+            fail std.Malformed { at: 0 }
+        }
+    }
+    if !seen_pattern || !seen_up || !seen_down {
+        fail std.Malformed { at: 0 }
+    }
+    factor
+}

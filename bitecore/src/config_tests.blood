@@ -1,0 +1,264 @@
+namespace bitecore
+
+fn config_rejected(text: str) -> bool {
+    let sentinel = Settings { factor: -1, limit: -1, delay_ms: -1, copy: false }
+    let value = try { parse_config(text)? } catch {
+        std.Malformed { .. } => sentinel,
+    }
+    value.factor == -1
+}
+
+fn import_rejected(text: str) -> bool {
+    let value = try { import_imwheel(text)? } catch {
+        std.Malformed { .. } => -1,
+    }
+    value < 0
+}
+
+test "empty config keeps defaults" {
+    let settings = parse_config("")?
+    assert settings.factor == 1
+    assert settings.limit == 4194304
+    assert settings.delay_ms == 80
+    assert settings.copy
+}
+
+test "blank and comment lines keep defaults" {
+    let settings = parse_config("\n   \n# wheel multiplier\n  # indented note\n")?
+    assert settings.factor == 1
+    assert settings.limit == 4194304
+    assert settings.delay_ms == 80
+    assert settings.copy
+}
+
+test "smallest factor accepted" {
+    let settings = parse_config("factor=1")?
+    assert settings.factor == 1
+}
+
+test "largest factor accepted" {
+    let settings = parse_config("factor=32")?
+    assert settings.factor == 32
+}
+
+test "zero factor rejected" {
+    assert config_rejected("factor=0")
+}
+
+test "oversized factor rejected" {
+    assert config_rejected("factor=33")
+}
+
+test "nonnumeric factor rejected" {
+    assert config_rejected("factor=fast")
+}
+
+test "negative factor rejected" {
+    assert config_rejected("factor=-2")
+}
+
+test "copy disabled" {
+    let settings = parse_config("copy=false")?
+    assert !settings.copy
+}
+
+test "copy enabled" {
+    let settings = parse_config("copy=true")?
+    assert settings.copy
+}
+
+test "invalid copy value rejected" {
+    assert config_rejected("copy=yes")
+}
+
+test "zero delay accepted" {
+    let settings = parse_config("delay_ms=0")?
+    assert settings.delay_ms == 0
+}
+
+test "largest delay accepted" {
+    let settings = parse_config("delay_ms=2000")?
+    assert settings.delay_ms == 2000
+}
+
+test "oversized delay rejected" {
+    assert config_rejected("delay_ms=2001")
+}
+
+test "negative delay rejected" {
+    assert config_rejected("delay_ms=-1")
+}
+
+test "smallest limit accepted" {
+    let settings = parse_config("limit=1")?
+    assert settings.limit == 1
+}
+
+test "largest limit accepted" {
+    let settings = parse_config("limit=4194304")?
+    assert settings.limit == 4194304
+}
+
+test "zero limit rejected" {
+    assert config_rejected("limit=0")
+}
+
+test "oversized limit rejected" {
+    assert config_rejected("limit=4194305")
+}
+
+test "nonnumeric limit rejected" {
+    assert config_rejected("limit=huge")
+}
+
+test "all fields override defaults" {
+    let settings = parse_config("factor=4\ncopy=false\ndelay_ms=0\nlimit=100")?
+    assert settings.factor == 4
+    assert settings.limit == 100
+    assert settings.delay_ms == 0
+    assert !settings.copy
+}
+
+test "partial config keeps other defaults" {
+    let settings = parse_config("limit=64")?
+    assert settings.factor == 1
+    assert settings.limit == 64
+    assert settings.delay_ms == 80
+    assert settings.copy
+}
+
+test "unknown key rejected" {
+    assert config_rejected("speed=2")
+}
+
+test "duplicate factor rejected" {
+    assert config_rejected("factor=2\nfactor=2")
+}
+
+test "duplicate copy rejected" {
+    assert config_rejected("copy=true\ncopy=false")
+}
+
+test "line without equals rejected" {
+    assert config_rejected("factor 2")
+}
+
+test "empty value rejected" {
+    assert config_rejected("factor=")
+}
+
+test "empty key rejected" {
+    assert config_rejected("=2")
+}
+
+test "surrounding whitespace trimmed" {
+    let settings = parse_config("  factor = 3  \n  copy = false  \n")?
+    assert settings.factor == 3
+    assert !settings.copy
+}
+
+test "keys are case sensitive" {
+    assert config_rejected("Factor=2")
+}
+
+test "unbounded integer rejected" {
+    assert config_rejected("factor=999999999999999999999999")
+}
+
+test "comments between settings accepted" {
+    let settings = parse_config("factor=2\n# note\nlimit=8\n")?
+    assert settings.factor == 2
+    assert settings.limit == 8
+}
+
+test "standard imwheel rules import factor" {
+    let factor = import_imwheel("\"^.*\"\nNone, Up, Button4, 7\nNone, Down, Button5, 7\n")?
+    assert factor == 7
+}
+
+test "imwheel comments and blanks ignored" {
+    let factor = import_imwheel("# existing setup\n\n  \"^.*\"  \nNone, Up, Button4, 7\nNone, Down, Button5, 7\n")?
+    assert factor == 7
+}
+
+test "imwheel rule whitespace trimmed" {
+    let factor = import_imwheel("\"^.*\"\n None ,  Up , Button4 , 7 \nNone,Down,Button5,7\n")?
+    assert factor == 7
+}
+
+test "matching nonstandard imwheel factor imports" {
+    let factor = import_imwheel("\"^.*\"\nNone, Up, Button4, 3\nNone, Down, Button5, 3\n")?
+    assert factor == 3
+}
+
+test "unsupported regex rejected" {
+    assert import_rejected("\"^Chrome\"\nNone, Up, Button4, 7\nNone, Down, Button5, 7\n")
+}
+
+test "unquoted pattern rejected" {
+    assert import_rejected("^.*\nNone, Up, Button4, 7\nNone, Down, Button5, 7\n")
+}
+
+test "missing pattern rejected" {
+    assert import_rejected("None, Up, Button4, 7\nNone, Down, Button5, 7\n")
+}
+
+test "missing up rule rejected" {
+    assert import_rejected("\"^.*\"\nNone, Down, Button5, 7\n")
+}
+
+test "missing down rule rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4, 7\n")
+}
+
+test "empty imwheel config rejected" {
+    assert import_rejected("")
+}
+
+test "swapped rules rejected" {
+    assert import_rejected("\"^.*\"\nNone, Down, Button5, 7\nNone, Up, Button4, 7\n")
+}
+
+test "duplicate up rule rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4, 7\nNone, Up, Button4, 7\nNone, Down, Button5, 7\n")
+}
+
+test "duplicate pattern rejected" {
+    assert import_rejected("\"^.*\"\n\"^.*\"\nNone, Up, Button4, 7\nNone, Down, Button5, 7\n")
+}
+
+test "extra rule rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4, 7\nNone, Down, Button5, 7\nNone, Up, Button4, 7\n")
+}
+
+test "mismatched factors rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4, 7\nNone, Down, Button5, 6\n")
+}
+
+test "zero imwheel factor rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4, 0\nNone, Down, Button5, 0\n")
+}
+
+test "oversized imwheel factor rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4, 33\nNone, Down, Button5, 33\n")
+}
+
+test "wrong up button rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button5, 7\nNone, Down, Button5, 7\n")
+}
+
+test "wrong down button rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4, 7\nNone, Down, Button4, 7\n")
+}
+
+test "wrong imwheel owner rejected" {
+    assert import_rejected("\"^.*\"\nChrome, Up, Button4, 7\nNone, Down, Button5, 7\n")
+}
+
+test "too few rule fields rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4\nNone, Down, Button5, 7\n")
+}
+
+test "too many rule fields rejected" {
+    assert import_rejected("\"^.*\"\nNone, Up, Button4, 7, 1\nNone, Down, Button5, 7\n")
+}
