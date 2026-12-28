@@ -37,12 +37,36 @@ bite --help
 bite --dry-run
 ```
 
-The build installs only `~/.local/bin/bite`. Use `scripts/build --local`
+The build installs `bite` and `bite-swap` in `~/.local/bin` and the restarter in `~/.local/lib/bite`. Use `scripts/build --local`
 to build into `build/` alone and `--details` to see compiler output.
 Add `~/.local/bin` to PATH if needed. Dry-run reports wheel decisions and PRIMARY
 notifications without reading selected text, claiming ownership, grabbing
 buttons, injecting input or starting a control socket. Exit with Ctrl-C.
 Use `--plain` for plain output.
+
+## Switch between imwheel and bite
+
+Use `bite-swap` to toggle scrolling for this X11 session. Run it again
+to switch back. The helper needs Python 3.10+, Linux pidfds, procps and
+`/usr/bin/imwheel`. Start with the default imwheel process running.
+
+```sh
+bite-swap status
+bite-swap --dry-run
+```
+
+| Command | Effect |
+| --- | --- |
+| `bite-swap bite` | Import the factor from `~/.imwheelrc`, pause imwheel and start bite with automatic copying disabled. |
+| `bite-swap imwheel` | Stop the managed bite process and restore imwheel. Also starts imwheel if neither is running. |
+| `bite-swap` | Toggle the current scroller. Explicit targets are safe to repeat. |
+
+A separate process watches for bite to exit and restores imwheel, including
+after a crash. If both processes die, check status and use `bite-swap imwheel`.
+The helper refuses an independently started bite daemon. It leaves login
+startup and the original configuration alone. Use the same DISPLAY and
+XDG_RUNTIME_DIR each time. Options include `--json`, `--quiet`, `--plain`
+and `--details`. See [isolated checks](docs/smoke-tests.md#session-switcher).
 
 ## Daily Usage
 

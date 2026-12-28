@@ -74,3 +74,20 @@ in the foreground before changing the single startup entry.
 **Expected** One active scroller. On any discrepancy exit the replacement,
 restore the original script and 7× configuration, then start imwheel once
 if absent. Verify both grabs and normal scrolling before resuming work.
+
+## Session switcher
+
+**Action** Run `scripts/build` first. Exercise the installed commands on a
+disposable X server from the checkout.
+
+```sh
+env BITE_SWAP="$HOME/.local/bin/bite-swap" xvfb-run -a -s '-noreset -nolisten tcp' python3 -s -m unittest discover -s tests -v
+scripts/probe supervisor --details
+```
+
+**Expected** Five switcher tests and four supervisor tests pass. A dedicated
+imwheel fixture uses no shared PID file. The checks cover option handling,
+invalid rules, repeat targets, independent daemons, crash recovery and
+startup failure. On a real X11 session running standard imwheel, run
+`bite-swap --dry-run` and check the factor before trying the toggle.
+Use `bite-swap imwheel` to return to the original scroller.

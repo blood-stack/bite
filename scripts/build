@@ -26,7 +26,9 @@ fi
 if ((details)); then cat "$log" >&2; fi
 target="$PWD/build/bite"
 if ((install_bin)); then
-    mkdir -p "$HOME/.local/bin"
+    mkdir -p "$HOME/.local/bin" "$HOME/.local/lib/bite"
+    install -m 644 bitenative/probes/guard.py "$HOME/.local/lib/bite/guard.py"
+    install -m 755 scripts/executable_bite-swap "$HOME/.local/bin/bite-swap"
     target="$HOME/.local/bin/bite"
     tmp=$(mktemp "$HOME/.local/bin/.bite.XXXXXXXX")
     install -m 755 build/bite "$tmp"

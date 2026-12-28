@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Switch the current X11 session. Examples: bite-swap, bite-swap status, bite-swap imwheel."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULES = "bitenative/probes" if Path(__file__).name.startswith("executable_") else "lib/bite"
+sys.path.insert(0, str(ROOT / MODULES))
+try:
+    import guard
+except ImportError:
+    print("Missing bite guard. Reinstall with scripts/build.", file=sys.stderr)
+    raise SystemExit(3)
+
+
+def checked(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["bite", *args], capture_output=True, text=True, timeout=4)
+
+
+def managed(state: Path) -> int:
+    if not state.is_file():
+        return 0
+    pid = int(state.read_text() or "0")
+    proc = Path("/proc") / str(pid)
+    try:
+        argv = (proc / "cmdline").read_bytes().split(b"\0")
+        if argv == [b"bite", b"run", b"--config", os.fsencode(state.with_suffix(".conf")), b""] and (
+                os.fsencode("DISPLAY=" + os.environ["DISPLAY"]) in (proc / "environ").read_bytes().split(b"\0")):
+            return pid
+    except (FileNotFoundError, ProcessLookupError):
+        pass
+    return 0
+
+
+def launch(state: Path, pid: int, args: list[str], factor: int) -> None:
+    config = state.with_suffix(".conf")
+    config.write_text(f"factor={factor}\ncopy=false\n")
+    # Only bite inherits the pipe writer. Its exit (including SIGKILL) wakes the restarter.
+    watcher = subprocess.Popen([sys.executable, guard.__file__, str(pid), "lifetime",
+                                "test" if args == guard.TEST_ARGS else "live"],
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, start_new_session=True)
+    child = None
+    try:
+        if not select.select([watcher.stdout], [], [], 6)[0] or watcher.stdout.readline() != b"paused\n":
+            raise RuntimeError("Could not pause imwheel safely.")
+        child = subprocess.Popen(["bite", "run", "--config", config], pass_fds=(watcher.stdin.fileno(),),
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+        state.write_text(str(child.pid))
+        for _ in range(40):
+            if child.poll() is not None or watcher.poll() is not None:
+                break
+            if checked("status").stdout.strip() == "running" and managed(state) == child.pid:
+                return
+            time.sleep(0.05)
+        raise RuntimeError("bite failed to start. Check wheel grabs and X11 extensions.")
+    except BaseException:
+        if child and child.poll() is None:
+            child.terminate()
+            child.wait(4)
+        raise
+    finally:
+        watcher.stdin.close()
+        watcher.stdout.close()
+        if child is None or child.poll() is not None:
+            if watcher.wait(8):
+                raise RuntimeError("Restoration uncertain. Check bite-swap status.")
+
+
+def switch(opts: argparse.Namespace, state: Path) -> dict:
+    wheels = guard.instances()
+    pid = managed(state)
+    active = checked("status").returncode == 0
+    if len(wheels) > 1 or (wheels and active) or (pid and not active):
+        raise RuntimeError("Conflicting or changing processes. Check this display before switching.")
+    current = "bite" if active else "imwheel" if wheels else "none"
+    result = dict(current=current, managed=bool(pid), dry_run=opts.dry_run)
+    if opts.action == "status":
+        return result
+    if active and not pid:
+        raise RuntimeError("Independent bite daemon. Stop it yourself after saving any clipboard text.")
+    target = opts.action
+    if target == "toggle":
+        if current == "none":
+            raise RuntimeError("No scroller found. Use bite-swap imwheel to start one.")
+        target = "bite" if wheels else "imwheel"
+    result["target"] = target
+    if target == current:
+        return result
+    if target == "bite":
+        if not wheels:
+            raise RuntimeError("Start imwheel first with bite-swap imwheel to provide a fallback.")
+        original, args = next(iter(wheels.items()))
+        if args not in (guard.LIVE_ARGS, guard.TEST_ARGS):
+            raise RuntimeError("Custom imwheel arguments detected. Leave this session unchanged.")
+        path = Path.home() / ".imwheelrc"
+        if not path.is_file():
+            raise ValueError(f"Missing file {path}")
+        rule = checked("import-imwheel", str(path))
+        if rule.returncode:
+            raise ValueError(f"Check {path} for a supported global Up/Down rule.")
+        factor = int(rule.stdout.removeprefix("factor="))
+        result["factor"] = factor
+        if not opts.dry_run:
+            launch(state, original, args, factor)
+    elif not opts.dry_run:
+        if pid:
+            fd = os.pidfd_open(pid)
+            try:
+                if managed(state) != pid:
+                    raise RuntimeError("bite changed during switch. Check status.")
+                signal.pidfd_send_signal(fd, signal.SIGTERM)
+                if not select.select([fd], [], [], 4)[0]:
+                    raise RuntimeError("bite did not exit. Check status.")
+            finally:
+                os.close(fd)
+            for _ in range(40):
+                if guard.instances():
+                    break
+                time.sleep(0.05)
+            else:
+                raise RuntimeError("Restarter did not return. Check status and retry bite-swap imwheel.")
+        else:
+            guard.restore(guard.LIVE_ARGS)
+    return result
+
+
+def render(opts: argparse.Namespace, data: dict) -> None:
+    if opts.quiet:
+        return
+    if opts.json:
+        print(json.dumps(data))
+        return
+    text = data["current"]
+    if data.get("target", text) != text:
+        text += " -> " + data["target"]
+    if "factor" in data:
+        text += f" (factor {data['factor']}, clipboard off)"
+    print(("" if opts.plain else "🖱️ ") + ("Dry run  " if opts.dry_run else "Scroller  ") + text)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="bite-swap", allow_abbrev=False, description=__doc__,
+                                     epilog="Uses DISPLAY, XDG_RUNTIME_DIR and ~/.imwheelrc. No startup edits. "
+                                            "Exit 0 success, 2 input, 3 runtime, 130 interrupted.")
+    parser.add_argument("action", nargs="?", default="toggle", choices=("toggle", "status", "bite", "imwheel"),
+                        help="default toggle, or select a scroller explicitly")
+    parser.add_argument("--dry-run", action="store_true", help="preview without changing scrollers")
+    parser.add_argument("--json", action="store_true", help="print JSON")
+    parser.add_argument("--quiet", action="store_true", help="suppress success output")
+    parser.add_argument("--plain", action="store_true", help="omit emoji")
+    parser.add_argument("--details", action="store_true", help="include system error details")
+    opts = parser.parse_args(argv)
+    try:
+        for tool in ("bite", "pgrep", "imwheel"):
+            if not shutil.which(tool):
+                raise RuntimeError(f"Missing {tool}. Run scripts/build and install procps and imwheel.")
+        display = os.getenv("DISPLAY")
+        if not display:
+            raise RuntimeError("Set DISPLAY in an X11 session.")
+        base = Path(os.getenv("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / f"bite-swap-{os.getuid()}"
+        if not opts.dry_run and opts.action != "status":
+            base.mkdir(mode=0o700, exist_ok=True)
+        if base.exists() and (base.is_symlink() or base.stat().st_uid != os.getuid()
+                              or base.stat().st_mode & 0o077):
+            raise RuntimeError("Unsafe runtime directory. Check XDG_RUNTIME_DIR.")
+        state = base / hashlib.sha256(os.fsencode(display)).hexdigest()
+        if opts.dry_run or opts.action == "status":
+            data = switch(opts, state)
+        else:
+            with state.with_suffix(".lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                data = switch(opts, state)
+        render(opts, data)
+        return 0
+    except KeyboardInterrupt:
+        return 130
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        msg = str(exc) if opts.details or isinstance(exc, (RuntimeError, ValueError)) else (
+            "Switch unavailable. Check bite-swap status or use --details.")
+        print(("" if opts.plain else "❌ ") + msg, file=sys.stderr)
+        return 2 if isinstance(exc, ValueError) else 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

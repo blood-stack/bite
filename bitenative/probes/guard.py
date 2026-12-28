@@ -91,4 +91,4 @@ def suspend(args, seconds):
 
 if __name__ == "__main__":
     _, pid, seconds, mode = sys.argv
-    watch(int(pid), TEST_ARGS if mode == "test" else LIVE_ARGS, int(seconds))
+    watch(int(pid), TEST_ARGS if mode == "test" else LIVE_ARGS, None if seconds == "lifetime" else int(seconds))
